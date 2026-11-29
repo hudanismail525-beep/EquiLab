@@ -1,115 +1,15 @@
 import { useEffect, useState } from 'react'
-import { onAuthStateChanged, signOut, type User } from '@firebase/auth'
+import { signOut } from 'firebase/auth'
+import { useAuth } from './useAuth'
 import AuthPage from './AuthPage'
-import { firebaseAuth, firebaseConfigError } from './firebase'
+import { firebaseAuth, firebaseConfigError } from './firebase.js'
+import Module1Page from './Module1Page'
 import Module2Page from './Module2Page'
 import { emptyModule2Progress, readModule2Progress, saveModule2Progress, type Module2Progress } from './module2Progress'
 import UHPage from './UHPage'
 import { emptyUHPrerequisites, readUHPrerequisites, saveUHPrerequisites, type UHPrerequisites } from './uhProgress'
+import { legacyLearningSections as learningSections } from './data/module1'
 import './App.css'
-
-const learningSections = [
-  {
-    number: '1.1',
-    slug: '1-1',
-    title: 'Reaksi searah dan bolak-balik',
-    description:
-      'Kenali perbedaan reaksi yang berakhir setelah reaktan habis dan reaksi yang dapat berlangsung ke dua arah.',
-    formula: 'A → B  /  A ⇌ B',
-    label: 'Mengenali jenis reaksi',
-    introduction:
-      'Reaksi kimia tidak semuanya berjalan dengan cara yang sama. Ada reaksi yang berlangsung menuju produk, dan ada reaksi yang dapat berlangsung maju maupun balik.',
-    points: [
-      {
-        title: 'Reaksi searah',
-        text: 'Reaktan berubah menjadi produk dan dalam kondisi pembelajaran dasar tidak kembali membentuk reaktan. Persamaan reaksinya ditulis dengan satu panah.',
-        formula: 'CH₄(g) + 2O₂(g) → CO₂(g) + 2H₂O(g)',
-      },
-      {
-        title: 'Reaksi bolak-balik',
-        text: 'Produk dapat bereaksi kembali membentuk reaktan. Panah dua arah menunjukkan bahwa reaksi maju dan reaksi balik dapat berlangsung.',
-        formula: 'N₂(g) + 3H₂(g) ⇌ 2NH₃(g)',
-      },
-    ],
-    takeaway:
-      'Perhatikan simbol panah pada persamaan: satu arah (→) berbeda makna dengan panah bolak-balik (⇌).',
-  },
-  {
-    number: '1.2',
-    slug: '1-2',
-    title: 'Kesetimbangan dinamis',
-    description:
-      'Pada keadaan setimbang, reaksi maju dan balik tetap berlangsung dengan laju yang sama.',
-    formula: 'v maju = v balik',
-    label: 'Mengamati proses',
-    introduction:
-      'Dalam sistem tertutup, reaksi bolak-balik dapat mencapai keadaan ketika perubahan yang berlangsung ke dua arah seimbang. Keadaan ini disebut kesetimbangan dinamis.',
-    points: [
-      {
-        title: 'Reaksi tetap berlangsung',
-        text: 'Partikel reaktan masih membentuk produk dan partikel produk masih membentuk reaktan. Kesetimbangan bukan berarti semua reaksi berhenti.',
-        formula: 'reaksi maju ⇌ reaksi balik',
-      },
-      {
-        title: 'Laju sama, konsentrasi tetap',
-        text: 'Pada kesetimbangan, laju reaksi maju sama dengan laju reaksi balik. Konsentrasi setiap zat menjadi relatif tetap, tetapi konsentrasi reaktan dan produk tidak harus sama.',
-        formula: 'v maju = v balik',
-      },
-    ],
-    takeaway:
-      'Yang sama saat setimbang adalah laju reaksi maju dan balik—bukan jumlah atau konsentrasi semua zat.',
-  },
-  {
-    number: '1.3',
-    slug: '1-3',
-    title: 'Syarat dan ciri kesetimbangan',
-    description:
-      'Periksa sistem tertutup, reaksi bolak-balik, serta konsentrasi yang tetap meskipun partikel terus bereaksi.',
-    formula: 'konsentrasi tetap ≠ reaksi berhenti',
-    label: 'Menguji pemahaman',
-    introduction:
-      'Tidak setiap campuran reaksi dapat mencapai kesetimbangan kimia. Kenali kondisi sistem dan perubahan yang dapat diamati.',
-    points: [
-      {
-        title: 'Sistem tertutup',
-        text: 'Zat-zat dalam sistem tidak keluar atau masuk selama pengamatan. Kondisi ini memungkinkan reaktan dan produk tetap berinteraksi.',
-        formula: 'zat tidak meninggalkan sistem',
-      },
-      {
-        title: 'Reaksi bolak-balik dan dinamis',
-        text: 'Reaksi berlangsung ke arah produk dan ke arah reaktan. Saat setimbang, kedua laju sama sehingga konsentrasi masing-masing zat relatif tetap.',
-        formula: 'v maju = v balik  →  konsentrasi tetap',
-      },
-    ],
-    takeaway:
-      'Keadaan setimbang ditandai oleh laju maju dan balik yang sama serta konsentrasi yang tetap, bukan oleh berhentinya reaksi.',
-  },
-  {
-    number: '1.4',
-    slug: '1-4',
-    title: 'Homogen dan heterogen',
-    description:
-      'Kelompokkan kesetimbangan berdasarkan kesamaan atau perbedaan wujud zat-zat yang terlibat.',
-    formula: '(g) · (aq) · (l) · (s)',
-    label: 'Membaca fasa zat',
-    introduction:
-      'Fasa atau wujud zat membantu kita mengenali jenis kesetimbangan. Lihat simbol fasa yang ditulis setelah rumus kimia setiap zat.',
-    points: [
-      {
-        title: 'Kesetimbangan homogen',
-        text: 'Semua zat yang terlibat berada pada fasa yang sama. Pada contoh berikut, seluruh zat berwujud gas.',
-        formula: 'N₂(g) + 3H₂(g) ⇌ 2NH₃(g)',
-      },
-      {
-        title: 'Kesetimbangan heterogen',
-        text: 'Zat-zat yang terlibat berada pada lebih dari satu fasa. Contoh berikut melibatkan padatan dan gas.',
-        formula: 'CaCO₃(s) ⇌ CaO(s) + CO₂(g)',
-      },
-    ],
-    takeaway:
-      'Bandingkan label fasa (s), (l), (g), dan (aq) pada setiap zat untuk menentukan apakah fasanya sama atau berbeda.',
-  },
-]
 
 const futureModules = [
   {
@@ -206,9 +106,7 @@ const pretestQuestions = [
 ]
 
 function App() {
-  const [authUser, setAuthUser] = useState<User | null>(null)
-  const [authLoading, setAuthLoading] = useState(firebaseAuth !== null)
-  const [authStatusError, setAuthStatusError] = useState('')
+  const { user: authUser, loading: authLoading, error: authStatusError } = useAuth()
   const [logoutError, setLogoutError] = useState('')
   const [logoutLoading, setLogoutLoading] = useState(false)
   const [module2Progress, setModule2Progress] = useState<Module2Progress>(emptyModule2Progress)
@@ -229,36 +127,21 @@ function App() {
   const [pretestSubmitted, setPretestSubmitted] = useState(false)
 
   useEffect(() => {
-    if (!firebaseAuth) return
+    if (!authUser) {
+      setModule2Progress(emptyModule2Progress)
+      setModule2ProgressError('')
+      setUHPrerequisites(emptyUHPrerequisites)
+      setUHProgressError('')
+      return
+    }
 
-    return onAuthStateChanged(
-      firebaseAuth,
-      (user) => {
-        setAuthUser(user)
-        setAuthLoading(false)
-        if (user) {
-          const storedProgress = readModule2Progress(user.uid)
-          setModule2Progress(storedProgress.progress)
-          setModule2ProgressError(storedProgress.error ?? '')
-          const storedUHProgress = readUHPrerequisites(user.uid)
-          setUHPrerequisites(storedUHProgress.value)
-          setUHProgressError(storedUHProgress.error ?? '')
-        } else {
-          setModule2Progress(emptyModule2Progress)
-          setModule2ProgressError('')
-          setUHPrerequisites(emptyUHPrerequisites)
-          setUHProgressError('')
-        }
-        if (user && ['#login', '#register', '#forgot-password'].includes(window.location.hash)) {
-          window.location.hash = '#beranda'
-        }
-      },
-      (error) => {
-        setAuthStatusError(`Tidak dapat memeriksa sesi Firebase: ${error.message}`)
-        setAuthLoading(false)
-      },
-    )
-  }, [])
+    const storedProgress = readModule2Progress(authUser.uid)
+    setModule2Progress(storedProgress.progress)
+    setModule2ProgressError(storedProgress.error ?? '')
+    const storedUHProgress = readUHPrerequisites(authUser.uid)
+    setUHPrerequisites(storedUHProgress.value)
+    setUHProgressError(storedUHProgress.error ?? '')
+  }, [authUser])
 
   useEffect(() => {
     if (!authUser || currentSlideIndex < 0 || uhPrerequisites.visitedSlides.includes(currentSlideIndex)) return
@@ -371,7 +254,11 @@ function App() {
     return (
       <AuthPage
         mode={getAuthPageMode(window.location.hash) ?? 'login'}
-        onAuthenticated={() => { window.location.hash = '#beranda' }}
+        onAuthenticated={() => {
+          if (getAuthPageMode(window.location.hash)) {
+            window.location.hash = '#beranda'
+          }
+        }}
       />
     )
   }
@@ -390,7 +277,7 @@ function App() {
             <span className="nav-link current-nav-label">Modul 1 · Bagian {currentSection.number}</span>
           ) : (
             <>
-              <a className="nav-link" href="#bagian-belajar">Modul 1</a>
+              <a className={`nav-link${currentPage === 'module1' || currentPage === 'sections' ? ' active' : ''}`} href="#modul-1">Modul 1</a>
               <a className="nav-link" href="#rencana-belajar">Rencana belajar</a>
             </>
           )}
@@ -463,6 +350,8 @@ function App() {
             )}
           </nav>
         </main>
+      ) : currentPage === 'module1' ? (
+        <Module1Page />
       ) : currentPage === 'module2' ? (
         <Module2Page progress={module2Progress} progressError={module2ProgressError} onProgressChange={handleModule2ProgressChange} />
       ) : currentPage === 'uh' ? (
@@ -708,7 +597,7 @@ function App() {
               Amati bagaimana reaksi maju dan balik berlangsung bersamaan. Mulai dari mengenali jenis reaksi hingga memahami mengapa konsentrasi tetap bukan berarti reaksi berhenti.
             </p>
             <div className="hero-actions">
-              <a className="button button-primary" href="#materi/1-1">Mulai Belajar <span aria-hidden="true">→</span></a>
+              <a className="button button-primary" href="#modul-1">Mulai Belajar <span aria-hidden="true">→</span></a>
               <a className="text-link" href="#pretest">Kerjakan pretest <span aria-hidden="true">↗</span></a>
               <a className="text-link" href="#bagian-belajar">Lihat bagian belajar <span aria-hidden="true">↓</span></a>
             </div>
@@ -755,7 +644,7 @@ function App() {
               <p>
                 Kenali reaksi bolak-balik dan keadaan dinamisnya. Perhatikan bahwa pada kesetimbangan, laju reaksi sama sementara konsentrasi tiap zat relatif tetap—nilainya tidak harus sama.
               </p>
-              <a className="button button-module" href="#materi/1-1">Mulai Belajar <span aria-hidden="true">→</span></a>
+              <a className="button button-module" href="#modul-1">Mulai Belajar <span aria-hidden="true">→</span></a>
               <a className="module-sections-link" href="#bagian-belajar">Lihat semua bagian <span aria-hidden="true">→</span></a>
             </div>
             <div className="module-equation" aria-label="A gas setimbang dengan B gas">
@@ -828,18 +717,24 @@ function App() {
 }
 
 function getSlideIndex(hash: string) {
-  const match = hash.match(/^#materi\/(1-[1-4])(?:\/([1-2]))?$/)
+  const match = hash.match(/^#materi\/(1-[1-5])(?:\/(\d+))?$/)
   if (!match) return -1
   const sectionIndex = learningSections.findIndex((section) => section.slug === match[1])
   const pointIndex = Number(match[2] ?? '1') - 1
-  return sectionIndex * 2 + pointIndex
+  const section = learningSections[sectionIndex]
+  if (!section || pointIndex < 0 || pointIndex >= section.points.length) return -1
+  return learningSections
+    .slice(0, sectionIndex)
+    .reduce((slideCount, previousSection) => slideCount + previousSection.points.length, 0) +
+    pointIndex
 }
 
 function getSlideHref(slide: { section: (typeof learningSections)[number]; pointIndex: number }) {
   return `#materi/${slide.section.slug}/${slide.pointIndex + 1}`
 }
 
-function getPageType(hash: string): 'home' | 'sections' | 'roadmap' | 'pretest' | 'module2' | 'module3' | 'uh' {
+function getPageType(hash: string): 'home' | 'sections' | 'roadmap' | 'pretest' | 'module1' | 'module2' | 'module3' | 'uh' {
+  if (hash === '#modul-1' || /^#modul1-bagian-(?:[1-5]|1-[1-5])$/.test(hash)) return 'module1'
   if (hash === '#bagian-belajar') return 'sections'
   if (hash === '#rencana-belajar') return 'roadmap'
   if (hash === '#pretest') return 'pretest'

@@ -1,4 +1,5 @@
-import { firebaseConfigError, getFirebaseDb } from './firebase'
+import { doc, setDoc } from 'firebase/firestore'
+import { firebaseConfigError, firebaseDb } from './firebase.js'
 import type { PaketSoalUH } from './data/bankSoalUH'
 
 export type UHStatus = 'submitted' | 'auto-submitted' | 'locked'
@@ -80,10 +81,8 @@ export function saveFinalAttempt(userId: string, record: UHAttemptRecord): strin
 }
 
 export async function syncAttemptToFirestore(record: UHAttemptRecord): Promise<string | null> {
+  if (!firebaseDb) return firebaseConfigError ?? 'Firestore belum dikonfigurasi; rekaman hanya tersimpan di perangkat ini.'
   try {
-    const firebaseDb = await getFirebaseDb()
-    if (!firebaseDb) return firebaseConfigError ?? 'Firestore belum dikonfigurasi; rekaman hanya tersimpan di perangkat ini.'
-    const { doc, setDoc } = await import('@firebase/firestore')
     await setDoc(doc(firebaseDb, 'uh_attempts', record.attemptId), record)
     return null
   } catch (error) {
