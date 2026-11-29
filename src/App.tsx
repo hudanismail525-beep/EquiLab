@@ -3,6 +3,7 @@ import { onAuthStateChanged, signOut, type User } from '@firebase/auth'
 import AuthPage from './AuthPage'
 import { firebaseAuth, firebaseConfigError } from './firebase'
 import Module2Page from './Module2Page'
+import { emptyModule2Progress, readModule2Progress, saveModule2Progress, type Module2Progress } from './module2Progress'
 import './App.css'
 
 const learningSections = [
@@ -119,6 +120,7 @@ const futureModules = [
     number: '03',
     title: 'Kp dan derajat disosiasi',
     detail: 'Tekanan parsial, hubungan Kp–Kc, dan derajat disosiasi (α).',
+    href: '#modul-3',
   },
   {
     number: '04',
@@ -207,6 +209,8 @@ function App() {
   const [authStatusError, setAuthStatusError] = useState('')
   const [logoutError, setLogoutError] = useState('')
   const [logoutLoading, setLogoutLoading] = useState(false)
+  const [module2Progress, setModule2Progress] = useState<Module2Progress>(emptyModule2Progress)
+  const [module2ProgressError, setModule2ProgressError] = useState('')
   const [currentSlideIndex, setCurrentSlideIndex] = useState(() =>
     getSlideIndex(window.location.hash),
   )
@@ -228,6 +232,14 @@ function App() {
       (user) => {
         setAuthUser(user)
         setAuthLoading(false)
+        if (user) {
+          const storedProgress = readModule2Progress(user.uid)
+          setModule2Progress(storedProgress.progress)
+          setModule2ProgressError(storedProgress.error ?? '')
+        } else {
+          setModule2Progress(emptyModule2Progress)
+          setModule2ProgressError('')
+        }
         if (user && ['#login', '#register', '#forgot-password'].includes(window.location.hash)) {
           window.location.hash = '#beranda'
         }
@@ -238,6 +250,12 @@ function App() {
       },
     )
   }, [])
+
+  useEffect(() => {
+    if (authUser && currentPage === 'module3' && !module2Progress.isModul2Lulus) {
+      window.location.hash = '#modul-2'
+    }
+  }, [authUser, currentPage, module2Progress.isModul2Lulus])
 
   useEffect(() => {
     function syncPageWithHash() {
@@ -259,6 +277,13 @@ function App() {
   )
   const currentSlide = currentSlideIndex >= 0 ? slides[currentSlideIndex] : null
   const currentSection = currentSlide?.section ?? null
+
+  function handleModule2ProgressChange(progress: Module2Progress) {
+    setModule2Progress(progress)
+    if (authUser) {
+      setModule2ProgressError(saveModule2Progress(authUser.uid, progress) ?? '')
+    }
+  }
 
   async function handleSignOut() {
     if (!firebaseAuth) {
@@ -328,6 +353,11 @@ function App() {
             </>
           )}
           <a className={`nav-link${currentPage === 'module2' ? ' active' : ''}`} href="#modul-2">Modul 2</a>
+          {module2Progress.isModul2Lulus ? (
+            <a className={`nav-link${currentPage === 'module3' ? ' active' : ''}`} href="#modul-3">Modul 3</a>
+          ) : (
+            <a className="nav-link nav-link-locked" href="#modul-2" aria-disabled="true" title="Selesaikan syarat Modul 2 untuk membuka Modul 3">Modul 3 🔒</a>
+          )}
         </nav>
         <div className="auth-user-actions">
           <span className="auth-user-email" title={authUser.email ?? undefined}>{authUser.email}</span>
@@ -389,7 +419,21 @@ function App() {
           </nav>
         </main>
       ) : currentPage === 'module2' ? (
-        <Module2Page />
+        <Module2Page progress={module2Progress} progressError={module2ProgressError} onProgressChange={handleModule2ProgressChange} />
+      ) : currentPage === 'module3' ? (
+        <main className="module3-page">
+          <div className="page-heading">
+            <a className="back-link" href="#beranda"><span aria-hidden="true">←</span> Beranda</a>
+            <div className="section-kicker">MODUL 3 <span className="kicker-line" /></div>
+            <h1>Kp dan derajat disosiasi</h1>
+            <p>Kamu telah memenuhi syarat Modul 2. Akses belajar Modul 3 telah terbuka untuk akun ini.</p>
+          </div>
+          <section className="module3-unlocked-card" role="status">
+            <span className="module3-unlocked-icon" aria-hidden="true">✓</span>
+            <div><h2>Modul 3 terbuka</h2><p>Lanjutkan pembelajaran tentang tekanan parsial, hubungan K<sub>p</sub>–K<sub>c</sub>, dan derajat disosiasi.</p></div>
+          </section>
+          <a className="button button-primary module3-return-link" href="#modul-2">Kembali ke Modul 2</a>
+        </main>
       ) : currentPage === 'sections' ? (
         <main className="section-menu-page" id="bagian-belajar">
           <div className="page-heading">
@@ -419,21 +463,23 @@ function App() {
             <p>Pilih modul yang tersedia untuk mulai belajar. Modul lainnya akan dibuka bertahap.</p>
           </div>
           <div className="roadmap-grid">
-            {futureModules.map((module) => (
-              module.href ? (
-                <a className="roadmap-card roadmap-card-link" href={module.href} key={module.number}>
+            {futureModules.map((module) => {
+              const isModule3Unlocked = module.number === '03' && module2Progress.isModul2Lulus
+              const href = module.number === '03' && !isModule3Unlocked ? undefined : module.href
+              return href ? (
+                <a className="roadmap-card roadmap-card-link" href={href} key={module.number}>
                   <div className="roadmap-card-top"><span className="roadmap-number">{module.number}</span><span className="availability available"><i aria-hidden="true" /> SIAP DIPELAJARI</span></div>
                   <h2>{module.title}</h2>
                   <p>{module.detail}</p>
                 </a>
               ) : (
-                <article className="roadmap-card" key={module.number} aria-label={`${module.title}, belum tersedia`}>
-                  <div className="roadmap-card-top"><span className="roadmap-number">{module.number}</span><span className="availability unavailable">BELUM TERSEDIA</span></div>
+                <article className={`roadmap-card${module.number === '03' ? ' roadmap-card-locked' : ''}`} key={module.number} aria-label={`${module.title}, ${module.number === '03' ? 'terkunci' : 'belum tersedia'}`}>
+                  <div className="roadmap-card-top"><span className="roadmap-number">{module.number}</span><span className="availability unavailable">{module.number === '03' ? 'TERKUNCI 🔒' : 'BELUM TERSEDIA'}</span></div>
                   <h2>{module.title}</h2>
-                  <p>{module.detail}</p>
+                  <p>{module.number === '03' ? 'Selesaikan bacaan Modul 2 dan raih skor latihan minimal 85% untuk membuka modul ini.' : module.detail}</p>
                 </article>
               )
-            ))}
+            })}
           </div>
         </main>
       ) : currentPage === 'pretest' ? (
@@ -671,6 +717,26 @@ function App() {
             </div>
           </article>
 
+          <article className={`module-card module3-home-card${module2Progress.isModul2Lulus ? '' : ' is-locked'}`}>
+            <div className="module-number" aria-hidden="true">03</div>
+            <div className="module-content">
+              <div className="module-meta"><span>MODUL 3</span><span className="meta-separator">·</span><span>KP DAN DERAJAT DISOSIASI</span></div>
+              <h3>Kp dan derajat disosiasi</h3>
+              <p>Pelajari tekanan parsial, hubungan K<sub>p</sub>–K<sub>c</sub>, dan derajat disosiasi (α).</p>
+              {module2Progress.isModul2Lulus ? (
+                <a className="button button-module" href="#modul-3">Lanjut ke Modul 3 <span aria-hidden="true">→</span></a>
+              ) : (
+                <button className="button button-module home-module-locked" type="button" disabled title="Selesaikan bacaan Modul 2 dan raih nilai minimal 85%">
+                  <span aria-hidden="true">🔒</span> Terkunci — selesaikan Modul 2
+                </button>
+              )}
+            </div>
+            <div className="module-equation" aria-label="Modul 3 terkunci hingga syarat Modul 2 terpenuhi">
+              <span>{module2Progress.isModul2Lulus ? 'Kp · Kc · α' : '🔒 Modul 2'}</span>
+              <small>{module2Progress.isModul2Lulus ? 'SIAP DIPELAJARI' : 'MINIMAL SKOR 85%'}</small>
+            </div>
+          </article>
+
         </section>
       </main>
       )}
@@ -696,11 +762,12 @@ function getSlideHref(slide: { section: (typeof learningSections)[number]; point
   return `#materi/${slide.section.slug}/${slide.pointIndex + 1}`
 }
 
-function getPageType(hash: string): 'home' | 'sections' | 'roadmap' | 'pretest' | 'module2' {
+function getPageType(hash: string): 'home' | 'sections' | 'roadmap' | 'pretest' | 'module2' | 'module3' {
   if (hash === '#bagian-belajar') return 'sections'
   if (hash === '#rencana-belajar') return 'roadmap'
   if (hash === '#pretest') return 'pretest'
   if (hash === '#modul-2') return 'module2'
+  if (hash === '#modul-3') return 'module3'
   return 'home'
 }
 
