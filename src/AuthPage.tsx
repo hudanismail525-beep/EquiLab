@@ -2,10 +2,12 @@ import { useState, type FormEvent } from 'react'
 import { FirebaseError } from '@firebase/app'
 import {
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
-} from '@firebase/auth'
-import { firebaseAuth, firebaseConfigError } from './firebase'
+  signInWithPopup,
+} from 'firebase/auth'
+import { firebaseAuth, firebaseConfigError } from './firebase.js'
 import './auth.css'
 
 export type AuthPageMode = 'login' | 'register' | 'forgot-password'
@@ -112,7 +114,13 @@ function getAuthErrorMessage(error: unknown) {
     case 'auth/network-request-failed':
       return 'Tidak dapat terhubung. Periksa koneksi internet lalu coba lagi.'
     case 'auth/operation-not-allowed':
-      return 'Metode Email/Password belum diaktifkan di Firebase Console.'
+      return 'Metode masuk ini belum diaktifkan di Firebase Console.'
+    case 'auth/popup-closed-by-user':
+      return 'Jendela masuk Google ditutup sebelum proses selesai.'
+    case 'auth/popup-blocked':
+      return 'Browser memblokir jendela masuk Google. Izinkan pop-up lalu coba lagi.'
+    case 'auth/unauthorized-domain':
+      return 'Domain aplikasi ini belum diizinkan di Firebase Console.'
     default:
       return `Firebase tidak dapat menyelesaikan permintaan (${error.code}).`
   }
@@ -155,6 +163,26 @@ function AuthPage({ mode, onAuthenticated }: AuthPageProps) {
         await sendPasswordResetEmail(firebaseAuth, email.trim())
         setSuccessMessage('Jika email tersebut terdaftar, tautan untuk mengatur ulang kata sandi akan segera dikirim.')
       }
+    } catch (error) {
+      setErrorMessage(getAuthErrorMessage(error))
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    setErrorMessage('')
+    setSuccessMessage('')
+
+    if (!firebaseAuth) {
+      setErrorMessage(firebaseConfigError ?? 'Firebase belum siap dikonfigurasi.')
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      await signInWithPopup(firebaseAuth, new GoogleAuthProvider())
+      onAuthenticated()
     } catch (error) {
       setErrorMessage(getAuthErrorMessage(error))
     } finally {
@@ -254,6 +282,26 @@ function AuthPage({ mode, onAuthenticated }: AuthPageProps) {
               {!isSubmitting && <span aria-hidden="true">→</span>}
             </button>
           </form>
+
+          {mode !== 'forgot-password' && (
+            <>
+              <div className="auth-divider"><span>atau</span></div>
+              <button
+                className="auth-google"
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={!isConfigured || isSubmitting}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1Z" />
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.65l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.15v2.84A11 11 0 0 0 12 23Z" />
+                  <path fill="#FBBC05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.15a11 11 0 0 0 0 9.9l3.69-2.84Z" />
+                  <path fill="#EA4335" d="M12 4.36c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 1.09 14.97 0 12 0a11 11 0 0 0-9.85 7.05l3.69 2.84C6.71 7.29 9.14 4.36 12 4.36Z" />
+                </svg>
+                {isSubmitting ? 'Memproses...' : 'Lanjutkan dengan Google'}
+              </button>
+            </>
+          )}
 
           <div className="auth-alternate">
             {mode === 'login' ? (
