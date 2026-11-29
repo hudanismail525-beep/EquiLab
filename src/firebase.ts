@@ -29,3 +29,9 @@ const firebaseApp =
     : null
 
 export const firebaseAuth = firebaseApp ? getAuth(firebaseApp) : null
+
+export async function getFirebaseDb() {
+  if (!firebaseApp) return null
+  const { getFirestore } = await import('@firebase/firestore')
+  return getFirestore(firebaseApp)
+}

@@ -110,6 +110,9 @@
 .module-card { display: grid; grid-template-columns: 64px minmax(0, 1fr) 210px; align-items: center; gap: 23px; padding: 26px; border: 1px solid #ded5f5; border-radius: 15px; background: linear-gradient(110deg, #fff 53%, #faf8ff 100%); box-shadow: 0 8px 24px #3020570a; }
 .module2-home-card { margin-top: 16px; }
 .module3-home-card { margin-top: 16px; }
+.uh-home-card { margin-top: 16px; }
+.uh-home-card.is-locked { border-color: var(--border); background: linear-gradient(110deg, #fff 53%, #f8fafc 100%); }
+.module3-completion-card { align-items: center; justify-content: space-between; margin-top: 16px; }
 .module3-home-card.is-locked { border-color: var(--border); background: linear-gradient(110deg, #fff 53%, #f8fafc 100%); }
 .home-module-locked { border: 0; cursor: not-allowed; opacity: .7; }
 .home-module-locked:hover { transform: none; background: var(--violet); }
