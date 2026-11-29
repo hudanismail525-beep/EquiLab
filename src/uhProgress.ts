@@ -1,5 +1,6 @@
 export type UHPrerequisites = {
   module1Complete: boolean
+  module2Complete: boolean
   module3Complete: boolean
   devMode: boolean
   visitedSlides: number[]
@@ -7,6 +8,7 @@ export type UHPrerequisites = {
 
 export const emptyUHPrerequisites: UHPrerequisites = {
   module1Complete: false,
+  module2Complete: false,
   module3Complete: false,
   devMode: false,
   visitedSlides: [],
@@ -29,6 +31,7 @@ export function readUHPrerequisites(userId: string): { value: UHPrerequisites; e
     return {
       value: {
         module1Complete: data.module1Complete === true,
+        module2Complete: data.module2Complete === true,
         module3Complete: data.module3Complete === true,
         devMode: data.devMode === true,
         visitedSlides,
@@ -53,4 +56,3 @@ export function saveUHPrerequisites(userId: string, value: UHPrerequisites): str
       : 'Progres prasyarat UH tidak dapat disimpan.'
   }
 }
-

@@ -1,15 +1,118 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { signOut } from 'firebase/auth'
 import { useAuth } from './useAuth'
 import AuthPage from './AuthPage'
 import { firebaseAuth, firebaseConfigError } from './firebase.js'
 import Module1Page from './Module1Page'
 import Module2Page from './Module2Page'
-import { emptyModule2Progress, readModule2Progress, saveModule2Progress, type Module2Progress } from './module2Progress'
+import Module3Page from './Module3Page'
 import UHPage from './UHPage'
+import { emptyModule2Progress, readModule2Progress, saveModule2Progress, type Module2Progress } from './module2Progress'
 import { emptyUHPrerequisites, readUHPrerequisites, saveUHPrerequisites, type UHPrerequisites } from './uhProgress'
-import { legacyLearningSections as learningSections } from './data/module1'
 import './App.css'
+
+const learningSections = [
+  {
+    number: '1.1',
+    slug: '1-1',
+    title: 'Reaksi searah dan bolak-balik',
+    description:
+      'Kenali perbedaan reaksi yang berakhir setelah reaktan habis dan reaksi yang dapat berlangsung ke dua arah.',
+    formula: 'A → B  /  A ⇌ B',
+    label: 'Mengenali jenis reaksi',
+    introduction:
+      'Reaksi kimia tidak semuanya berjalan dengan cara yang sama. Ada reaksi yang berlangsung menuju produk, dan ada reaksi yang dapat berlangsung maju maupun balik.',
+    points: [
+      {
+        title: 'Reaksi searah',
+        text: 'Reaktan berubah menjadi produk dan dalam kondisi pembelajaran dasar tidak kembali membentuk reaktan. Persamaan reaksinya ditulis dengan satu panah.',
+        formula: 'CH₄(g) + 2O₂(g) → CO₂(g) + 2H₂O(g)',
+      },
+      {
+        title: 'Reaksi bolak-balik',
+        text: 'Produk dapat bereaksi kembali membentuk reaktan. Panah dua arah menunjukkan bahwa reaksi maju dan reaksi balik dapat berlangsung.',
+        formula: 'N₂(g) + 3H₂(g) ⇌ 2NH₃(g)',
+      },
+    ],
+    takeaway:
+      'Perhatikan simbol panah pada persamaan: satu arah (→) berbeda makna dengan panah bolak-balik (⇌).',
+  },
+  {
+    number: '1.2',
+    slug: '1-2',
+    title: 'Kesetimbangan dinamis',
+    description:
+      'Pada keadaan setimbang, reaksi maju dan balik tetap berlangsung dengan laju yang sama.',
+    formula: 'v maju = v balik',
+    label: 'Mengamati proses',
+    introduction:
+      'Dalam sistem tertutup, reaksi bolak-balik dapat mencapai keadaan ketika perubahan yang berlangsung ke dua arah seimbang. Keadaan ini disebut kesetimbangan dinamis.',
+    points: [
+      {
+        title: 'Reaksi tetap berlangsung',
+        text: 'Partikel reaktan masih membentuk produk dan partikel produk masih membentuk reaktan. Kesetimbangan bukan berarti semua reaksi berhenti.',
+        formula: 'reaksi maju ⇌ reaksi balik',
+      },
+      {
+        title: 'Laju sama, konsentrasi tetap',
+        text: 'Pada kesetimbangan, laju reaksi maju sama dengan laju reaksi balik. Konsentrasi setiap zat menjadi relatif tetap, tetapi konsentrasi reaktan dan produk tidak harus sama.',
+        formula: 'v maju = v balik',
+      },
+    ],
+    takeaway:
+      'Yang sama saat setimbang adalah laju reaksi maju dan balik—bukan jumlah atau konsentrasi semua zat.',
+  },
+  {
+    number: '1.3',
+    slug: '1-3',
+    title: 'Syarat dan ciri kesetimbangan',
+    description:
+      'Periksa sistem tertutup, reaksi bolak-balik, serta konsentrasi yang tetap meskipun partikel terus bereaksi.',
+    formula: 'konsentrasi tetap ≠ reaksi berhenti',
+    label: 'Menguji pemahaman',
+    introduction:
+      'Tidak setiap campuran reaksi dapat mencapai kesetimbangan kimia. Kenali kondisi sistem dan perubahan yang dapat diamati.',
+    points: [
+      {
+        title: 'Sistem tertutup',
+        text: 'Zat-zat dalam sistem tidak keluar atau masuk selama pengamatan. Kondisi ini memungkinkan reaktan dan produk tetap berinteraksi.',
+        formula: 'zat tidak meninggalkan sistem',
+      },
+      {
+        title: 'Reaksi bolak-balik dan dinamis',
+        text: 'Reaksi berlangsung ke arah produk dan ke arah reaktan. Saat setimbang, kedua laju sama sehingga konsentrasi masing-masing zat relatif tetap.',
+        formula: 'v maju = v balik  →  konsentrasi tetap',
+      },
+    ],
+    takeaway:
+      'Keadaan setimbang ditandai oleh laju maju dan balik yang sama serta konsentrasi yang tetap, bukan oleh berhentinya reaksi.',
+  },
+  {
+    number: '1.4',
+    slug: '1-4',
+    title: 'Homogen dan heterogen',
+    description:
+      'Kelompokkan kesetimbangan berdasarkan kesamaan atau perbedaan wujud zat-zat yang terlibat.',
+    formula: '(g) · (aq) · (l) · (s)',
+    label: 'Membaca fasa zat',
+    introduction:
+      'Fasa atau wujud zat membantu kita mengenali jenis kesetimbangan. Lihat simbol fasa yang ditulis setelah rumus kimia setiap zat.',
+    points: [
+      {
+        title: 'Kesetimbangan homogen',
+        text: 'Semua zat yang terlibat berada pada fasa yang sama. Pada contoh berikut, seluruh zat berwujud gas.',
+        formula: 'N₂(g) + 3H₂(g) ⇌ 2NH₃(g)',
+      },
+      {
+        title: 'Kesetimbangan heterogen',
+        text: 'Zat-zat yang terlibat berada pada lebih dari satu fasa. Contoh berikut melibatkan padatan dan gas.',
+        formula: 'CaCO₃(s) ⇌ CaO(s) + CO₂(g)',
+      },
+    ],
+    takeaway:
+      'Bandingkan label fasa (s), (l), (g), dan (aq) pada setiap zat untuk menentukan apakah fasanya sama atau berbeda.',
+  },
+]
 
 const futureModules = [
   {
@@ -20,8 +123,8 @@ const futureModules = [
   },
   {
     number: '03',
-    title: 'Kp dan derajat disosiasi',
-    detail: 'Tekanan parsial, hubungan Kp–Kc, dan derajat disosiasi (α).',
+    title: 'Pergeseran kesetimbangan',
+    detail: 'Asas Le Chatelier, faktor yang menggeser kesetimbangan, dan penerapannya.',
     href: '#modul-3',
   },
   {
@@ -111,6 +214,7 @@ function App() {
   const [logoutLoading, setLogoutLoading] = useState(false)
   const [module2Progress, setModule2Progress] = useState<Module2Progress>(emptyModule2Progress)
   const [module2ProgressError, setModule2ProgressError] = useState('')
+  const [progressLoadedUid, setProgressLoadedUid] = useState<string | null>(null)
   const [uhPrerequisites, setUHPrerequisites] = useState<UHPrerequisites>(emptyUHPrerequisites)
   const [uhProgressError, setUHProgressError] = useState('')
   const [currentSlideIndex, setCurrentSlideIndex] = useState(() =>
@@ -125,26 +229,33 @@ function App() {
   const [activePretestIndex, setActivePretestIndex] = useState(0)
   const [isPretestAnswerChecked, setIsPretestAnswerChecked] = useState(false)
   const [pretestSubmitted, setPretestSubmitted] = useState(false)
-
   useEffect(() => {
-    if (!authUser) {
-      setModule2Progress(emptyModule2Progress)
-      setModule2ProgressError('')
-      setUHPrerequisites(emptyUHPrerequisites)
-      setUHProgressError('')
-      return
-    }
+    const timeoutId = window.setTimeout(() => {
+      if (!authUser) {
+        setModule2Progress(emptyModule2Progress)
+        setModule2ProgressError('')
+        setProgressLoadedUid(null)
+        setUHPrerequisites(emptyUHPrerequisites)
+        setUHProgressError('')
+        return
+      }
 
-    const storedProgress = readModule2Progress(authUser.uid)
-    setModule2Progress(storedProgress.progress)
-    setModule2ProgressError(storedProgress.error ?? '')
-    const storedUHProgress = readUHPrerequisites(authUser.uid)
-    setUHPrerequisites(storedUHProgress.value)
-    setUHProgressError(storedUHProgress.error ?? '')
+      const storedProgress = readModule2Progress(authUser.uid)
+      setModule2Progress(storedProgress.progress)
+      setModule2ProgressError(storedProgress.error ?? '')
+      const storedUHProgress = readUHPrerequisites(authUser.uid)
+      setUHPrerequisites({
+        ...storedUHProgress.value,
+        module2Complete: storedProgress.progress.isModul2Lulus,
+      })
+      setUHProgressError(storedUHProgress.error ?? '')
+      setProgressLoadedUid(authUser.uid)
+    }, 0)
+    return () => window.clearTimeout(timeoutId)
   }, [authUser])
 
   useEffect(() => {
-    if (!authUser || currentSlideIndex < 0 || uhPrerequisites.visitedSlides.includes(currentSlideIndex)) return
+    if (!authUser || progressLoadedUid !== authUser.uid || currentSlideIndex < 0 || uhPrerequisites.visitedSlides.includes(currentSlideIndex)) return
     const timeoutId = window.setTimeout(() => {
       const visitedSlides = [...uhPrerequisites.visitedSlides, currentSlideIndex]
       const complete = visitedSlides.length >= learningSections.reduce((count, section) => count + section.points.length, 0)
@@ -157,13 +268,13 @@ function App() {
       setUHProgressError(saveUHPrerequisites(authUser.uid, next) ?? '')
     }, 0)
     return () => window.clearTimeout(timeoutId)
-  }, [authUser, currentSlideIndex, uhPrerequisites])
+  }, [authUser, currentSlideIndex, uhPrerequisites, progressLoadedUid])
 
   useEffect(() => {
-    if (authUser && currentPage === 'module3' && !module2Progress.isModul2Lulus) {
+    if (authUser && progressLoadedUid === authUser.uid && currentPage === 'module3' && !module2Progress.isModul2Lulus) {
       window.location.hash = '#modul-2'
     }
-  }, [authUser, currentPage, module2Progress.isModul2Lulus])
+  }, [authUser, currentPage, module2Progress.isModul2Lulus, progressLoadedUid])
 
   useEffect(() => {
     function syncPageWithHash() {
@@ -187,12 +298,15 @@ function App() {
   const currentSection = currentSlide?.section ?? null
   const uhAccessAllowed =
     uhPrerequisites.devMode ||
-    (uhPrerequisites.module1Complete && module2Progress.isModul2Lulus && uhPrerequisites.module3Complete)
+    (uhPrerequisites.module1Complete && uhPrerequisites.module2Complete && uhPrerequisites.module3Complete)
 
   function handleModule2ProgressChange(progress: Module2Progress) {
     setModule2Progress(progress)
+    const nextPrerequisites = { ...uhPrerequisites, module2Complete: progress.isModul2Lulus }
+    setUHPrerequisites(nextPrerequisites)
     if (authUser) {
       setModule2ProgressError(saveModule2Progress(authUser.uid, progress) ?? '')
+      setUHProgressError(saveUHPrerequisites(authUser.uid, nextPrerequisites) ?? '')
     }
   }
 
@@ -201,10 +315,23 @@ function App() {
     if (authUser) setUHProgressError(saveUHPrerequisites(authUser.uid, next) ?? '')
   }
 
+  const updateModule3Prerequisite = useCallback((passed: boolean) => {
+    if (uhPrerequisites.module3Complete === passed) return
+    const next = { ...uhPrerequisites, module3Complete: passed }
+    setUHPrerequisites(next)
+    if (authUser) setUHProgressError(saveUHPrerequisites(authUser.uid, next) ?? '')
+  }, [uhPrerequisites, authUser])
+
+  function updateModule1Prerequisite(complete: boolean) {
+    if (uhPrerequisites.module1Complete === complete) return
+    updateUHPrerequisites({ ...uhPrerequisites, module1Complete: complete })
+  }
+
   function enableUHDevMode() {
     updateUHPrerequisites({
       ...uhPrerequisites,
       module1Complete: true,
+      module2Complete: true,
       module3Complete: true,
       devMode: true,
     })
@@ -246,6 +373,15 @@ function App() {
       <main className="auth-loading" role="alert">
         <span className="auth-loading-mark" aria-hidden="true">!</span>
         <p>{authStatusError}</p>
+      </main>
+    )
+  }
+
+  if (authUser && progressLoadedUid !== authUser.uid) {
+    return (
+      <main className="auth-loading" role="status">
+        <span className="auth-loading-mark" aria-hidden="true">⇌</span>
+        <p>Memuat progres belajar...</p>
       </main>
     )
   }
@@ -299,6 +435,7 @@ function App() {
         </div>
       </header>
       {logoutError && <p className="auth-message auth-message-error auth-session-error" role="alert">{logoutError}</p>}
+      {uhProgressError && <p className="auth-message auth-message-error" role="alert">{uhProgressError}</p>}
 
       {currentSlide ? (
         <main className="lesson-page" aria-labelledby="lesson-title">
@@ -351,7 +488,7 @@ function App() {
           </nav>
         </main>
       ) : currentPage === 'module1' ? (
-        <Module1Page />
+        <Module1Page onComplete={updateModule1Prerequisite} />
       ) : currentPage === 'module2' ? (
         <Module2Page progress={module2Progress} progressError={module2ProgressError} onProgressChange={handleModule2ProgressChange} />
       ) : currentPage === 'uh' ? (
@@ -361,31 +498,14 @@ function App() {
           accessAllowed={uhAccessAllowed}
           prerequisites={{
             module1: uhPrerequisites.module1Complete || uhPrerequisites.devMode,
-            module2: module2Progress.isModul2Lulus || uhPrerequisites.devMode,
+            module2: uhPrerequisites.module2Complete || uhPrerequisites.devMode,
             module3: uhPrerequisites.module3Complete || uhPrerequisites.devMode,
           }}
           devMode={uhPrerequisites.devMode}
           onEnableDevMode={enableUHDevMode}
         />
       ) : currentPage === 'module3' ? (
-        <main className="module3-page">
-          <div className="page-heading">
-            <a className="back-link" href="#beranda"><span aria-hidden="true">←</span> Beranda</a>
-            <div className="section-kicker">MODUL 3 <span className="kicker-line" /></div>
-            <h1>Kp dan derajat disosiasi</h1>
-            <p>Kamu telah memenuhi syarat Modul 2. Selesaikan materi Modul 3 agar Ulangan Harian terbuka.</p>
-          </div>
-          <section className="module3-unlocked-card" role="status">
-            <span className="module3-unlocked-icon" aria-hidden="true">✓</span>
-            <div><h2>Modul 3 terbuka</h2><p>Lanjutkan pembelajaran tentang tekanan parsial, hubungan K<sub>p</sub>–K<sub>c</sub>, dan derajat disosiasi.</p></div>
-          </section>
-          <section className="module3-unlocked-card module3-completion-card" aria-label="Status penyelesaian Modul 3">
-            <div><h2>{uhPrerequisites.module3Complete ? 'Modul 3 selesai' : 'Tandai Modul 3 selesai'}</h2><p>{uhPrerequisites.module3Complete ? 'Syarat Modul 3 untuk membuka UH sudah terpenuhi.' : 'Setelah mempelajari materi Modul 3 bersama guru, tandai penyelesaian di sini.'}</p></div>
-            {!uhPrerequisites.module3Complete && <button className="button button-primary" type="button" onClick={() => updateUHPrerequisites({ ...uhPrerequisites, module3Complete: true })}>Tandai selesai</button>}
-          </section>
-          {uhProgressError && <p className="auth-message auth-message-error" role="alert">{uhProgressError}</p>}
-          <a className="button button-primary module3-return-link" href="#modul-2">Kembali ke Modul 2</a>
-        </main>
+        <Module3Page userId={authUser.uid} onPrerequisiteChange={updateModule3Prerequisite} />
       ) : currentPage === 'sections' ? (
         <main className="section-menu-page" id="bagian-belajar">
           <div className="page-heading">
@@ -672,11 +792,11 @@ function App() {
           <article className={`module-card module3-home-card${module2Progress.isModul2Lulus ? '' : ' is-locked'}`}>
             <div className="module-number" aria-hidden="true">03</div>
             <div className="module-content">
-              <div className="module-meta"><span>MODUL 3</span><span className="meta-separator">·</span><span>KP DAN DERAJAT DISOSIASI</span></div>
-              <h3>Kp dan derajat disosiasi</h3>
-              <p>Pelajari tekanan parsial, hubungan K<sub>p</sub>–K<sub>c</sub>, dan derajat disosiasi (α).</p>
+              <div className="module-meta"><span>MODUL 3</span><span className="meta-separator">·</span><span>PERGESERAN KESETIMBANGAN</span></div>
+              <h3>Pergeseran Kesetimbangan</h3>
+              <p>Pelajari asas Le Chatelier melalui bacaan, simulasi interaktif, dan kegiatan LKPD.</p>
               {module2Progress.isModul2Lulus ? (
-                <a className="button button-module" href="#modul-3">Lanjut ke Modul 3 <span aria-hidden="true">→</span></a>
+                <a className="button button-module" href="#modul-3">Mulai Belajar <span aria-hidden="true">→</span></a>
               ) : (
                 <button className="button button-module home-module-locked" type="button" disabled title="Selesaikan bacaan Modul 2 dan raih nilai minimal 85%">
                   <span aria-hidden="true">🔒</span> Terkunci — selesaikan Modul 2
@@ -684,7 +804,7 @@ function App() {
               )}
             </div>
             <div className="module-equation" aria-label="Modul 3 terkunci hingga syarat Modul 2 terpenuhi">
-              <span>{module2Progress.isModul2Lulus ? 'Kp · Kc · α' : '🔒 Modul 2'}</span>
+              <span>{module2Progress.isModul2Lulus ? 'N₂ + 3H₂ ⇌ 2NH₃' : '🔒 Modul 2'}</span>
               <small>{module2Progress.isModul2Lulus ? 'SIAP DIPELAJARI' : 'MINIMAL SKOR 85%'}</small>
             </div>
           </article>
@@ -717,7 +837,7 @@ function App() {
 }
 
 function getSlideIndex(hash: string) {
-  const match = hash.match(/^#materi\/(1-[1-5])(?:\/(\d+))?$/)
+  const match = hash.match(/^#materi\/(1-[1-4])(?:\/(\d+))?$/)
   if (!match) return -1
   const sectionIndex = learningSections.findIndex((section) => section.slug === match[1])
   const pointIndex = Number(match[2] ?? '1') - 1
@@ -740,6 +860,7 @@ function getPageType(hash: string): 'home' | 'sections' | 'roadmap' | 'pretest' 
   if (hash === '#pretest') return 'pretest'
   if (hash === '#modul-2') return 'module2'
   if (hash === '#modul-3') return 'module3'
+  if (hash === '#ulangan-harian') return 'uh'
   if (hash === '#uh') return 'uh'
   return 'home'
 }
