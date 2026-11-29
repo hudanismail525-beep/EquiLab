@@ -1,9 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { onAuthStateChanged, signOut, type User } from '@firebase/auth'
 import AuthPage from './AuthPage'
 import { firebaseAuth, firebaseConfigError } from './firebase'
 import Module2Page from './Module2Page'
+import Module3Page from './Module3Page'
 import './App.css'
+
+type UHPrerequisites = { module1: boolean; module2: boolean; module3: boolean }
+
+function readUHPrerequisites(): UHPrerequisites {
+  try {
+    const saved = window.localStorage.getItem('equilab-uh-prerequisites')
+    if (saved) return { module1: false, module2: false, module3: false, ...JSON.parse(saved) as Partial<UHPrerequisites> }
+  } catch (error) {
+    console.error('Tidak dapat membaca status prasyarat UH:', error)
+  }
+  return { module1: false, module2: false, module3: false }
+}
 
 const learningSections = [
   {
@@ -219,6 +232,36 @@ function App() {
   const [activePretestIndex, setActivePretestIndex] = useState(0)
   const [isPretestAnswerChecked, setIsPretestAnswerChecked] = useState(false)
   const [pretestSubmitted, setPretestSubmitted] = useState(false)
+  const [uhPrerequisites, setUHPrerequisites] = useState<UHPrerequisites>(readUHPrerequisites)
+  const [visitedModule1Slides, setVisitedModule1Slides] = useState<number[]>(() =>
+    currentSlideIndex < 0 ? [] : [currentSlideIndex],
+  )
+  const uhUnlocked = uhPrerequisites.module1 && uhPrerequisites.module2 && uhPrerequisites.module3
+  const updateModule2Prerequisite = useCallback((passed: boolean) => {
+    setUHPrerequisites((current) => current.module2 === passed ? current : ({ ...current, module2: passed }))
+  }, [])
+  const updateModule3Prerequisite = useCallback((passed: boolean) => {
+    setUHPrerequisites((current) => current.module3 === passed ? current : ({ ...current, module3: passed }))
+  }, [])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('equilab-uh-prerequisites', JSON.stringify(uhPrerequisites))
+    } catch (error) {
+      console.error('Tidak dapat menyimpan status prasyarat UH:', error)
+    }
+  }, [uhPrerequisites])
+
+  const markModule1Slide = useCallback((index: number) => {
+    if (index < 0) return
+    setVisitedModule1Slides((visited) => {
+      const next = visited.includes(index) ? visited : [...visited, index]
+      if (next.length === learningSections.reduce((total, section) => total + section.points.length, 0)) {
+        setUHPrerequisites((current) => ({ ...current, module1: true }))
+      }
+      return next
+    })
+  }, [])
 
   useEffect(() => {
     if (!firebaseAuth) return
@@ -241,14 +284,16 @@ function App() {
 
   useEffect(() => {
     function syncPageWithHash() {
-      setCurrentSlideIndex(getSlideIndex(window.location.hash))
+      const slideIndex = getSlideIndex(window.location.hash)
+      setCurrentSlideIndex(slideIndex)
+      markModule1Slide(slideIndex)
       setCurrentPage(getPageType(window.location.hash))
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
 
     window.addEventListener('hashchange', syncPageWithHash)
     return () => window.removeEventListener('hashchange', syncPageWithHash)
-  }, [])
+  }, [markModule1Slide])
 
   const slides = learningSections.flatMap((section) =>
     section.points.map((point, pointIndex) => ({
@@ -328,6 +373,8 @@ function App() {
             </>
           )}
           <a className={`nav-link${currentPage === 'module2' ? ' active' : ''}`} href="#modul-2">Modul 2</a>
+          <a className={`nav-link${currentPage === 'module3' ? ' active' : ''}`} href="#modul-3">Modul 3</a>
+          {uhUnlocked && <a className={`nav-link${currentPage === 'uh' ? ' active' : ''}`} href="#ulangan-harian">Ulangan Harian</a>}
         </nav>
         <div className="auth-user-actions">
           <span className="auth-user-email" title={authUser.email ?? undefined}>{authUser.email}</span>
@@ -389,7 +436,14 @@ function App() {
           </nav>
         </main>
       ) : currentPage === 'module2' ? (
-        <Module2Page />
+        <Module2Page onPrerequisiteChange={updateModule2Prerequisite} />
+      ) : currentPage === 'module3' ? (
+        <Module3Page onPrerequisiteChange={updateModule3Prerequisite} />
+      ) : currentPage === 'uh' && uhUnlocked ? (
+        <main className="module2-page">
+          <div className="page-heading"><a className="back-link" href="#beranda"><span aria-hidden="true">←</span> Beranda</a><div className="section-kicker">PRASYARAT TERPENUHI <span className="kicker-line" /></div><h1>Ulangan Harian <span>terbuka</span></h1><p>Modul 1, Modul 2, dan Modul 3 telah memenuhi prasyarat. Akses Ulangan Harian siap digunakan.</p></div>
+          <section className="module2-section"><div className="module2-section-heading"><span className="module2-section-number">✓</span><h2>Status Prasyarat</h2></div><ul className="module2-list"><li>Modul 1: {uhPrerequisites.module1 ? 'Selesai' : 'Belum selesai'}</li><li>Modul 2: {uhPrerequisites.module2 ? 'Lulus minimal 85%' : 'Belum lulus'}</li><li>Modul 3: {uhPrerequisites.module3 ? 'Bacaan selesai dan latihan minimal 85%' : 'Belum lulus'}</li></ul></section>
+        </main>
       ) : currentPage === 'sections' ? (
         <main className="section-menu-page" id="bagian-belajar">
           <div className="page-heading">
@@ -671,6 +725,22 @@ function App() {
             </div>
           </article>
 
+          <article className="module-card module2-home-card">
+            <div className="module-number" aria-hidden="true">03</div>
+            <div className="module-content">
+              <div className="module-meta"><span>MODUL 3</span><span className="meta-separator">·</span><span>PERGESERAN KESETIMBANGAN</span></div>
+              <h3>Pergeseran Kesetimbangan</h3>
+              <p>Pelajari asas Le Chatelier melalui bacaan, simulasi interaktif, dan kegiatan LKPD.</p>
+              <a className="button button-module" href="#modul-3">Mulai Belajar <span aria-hidden="true">→</span></a>
+            </div>
+            <div className="module-equation"><span>N<sub>2</sub> + 3H<sub>2</sub> ⇌ 2NH<sub>3</sub></span><small>PERGESERAN KESETIMBANGAN</small></div>
+          </article>
+          <article className={`module2-section module3-home-prerequisite${uhUnlocked ? ' module3-home-unlocked' : ''}`}>
+            <div className="module2-section-heading"><span className="module2-section-number">{uhUnlocked ? '✓' : 'UH'}</span><h2>Ulangan Harian · {uhUnlocked ? 'Terbuka' : 'Terkunci'}</h2></div>
+            <p className="module2-paragraph">Selesaikan Modul 1 ({Math.min(visitedModule1Slides.length, 8)}/8 bagian dikunjungi), lalu capai minimal 85% pada latihan Modul 2 dan Modul 3. Modul 3 juga memerlukan konfirmasi selesai membaca.</p>
+            {uhUnlocked ? <a className="button button-primary" href="#ulangan-harian">Buka Ulangan Harian <span aria-hidden="true">→</span></a> : <span className="module3-locked-label">Prasyarat belum terpenuhi</span>}
+          </article>
+
         </section>
       </main>
       )}
@@ -696,11 +766,13 @@ function getSlideHref(slide: { section: (typeof learningSections)[number]; point
   return `#materi/${slide.section.slug}/${slide.pointIndex + 1}`
 }
 
-function getPageType(hash: string): 'home' | 'sections' | 'roadmap' | 'pretest' | 'module2' {
+function getPageType(hash: string): 'home' | 'sections' | 'roadmap' | 'pretest' | 'module2' | 'module3' | 'uh' {
   if (hash === '#bagian-belajar') return 'sections'
   if (hash === '#rencana-belajar') return 'roadmap'
   if (hash === '#pretest') return 'pretest'
   if (hash === '#modul-2') return 'module2'
+  if (hash === '#modul-3') return 'module3'
+  if (hash === '#ulangan-harian') return 'uh'
   return 'home'
 }
 
