@@ -5,6 +5,9 @@ import AuthPage from './AuthPage'
 import { firebaseAuth, firebaseConfigError } from './firebase.js'
 import Module1Page from './Module1Page'
 import Module2Page from './Module2Page'
+import { emptyModule2Progress, readModule2Progress, saveModule2Progress, type Module2Progress } from './module2Progress'
+import UHPage from './UHPage'
+import { emptyUHPrerequisites, readUHPrerequisites, saveUHPrerequisites, type UHPrerequisites } from './uhProgress'
 import { legacyLearningSections as learningSections } from './data/module1'
 import './App.css'
 
@@ -19,6 +22,7 @@ const futureModules = [
     number: '03',
     title: 'Kp dan derajat disosiasi',
     detail: 'Tekanan parsial, hubungan Kp–Kc, dan derajat disosiasi (α).',
+    href: '#modul-3',
   },
   {
     number: '04',
@@ -105,6 +109,10 @@ function App() {
   const { user: authUser, loading: authLoading, error: authStatusError } = useAuth()
   const [logoutError, setLogoutError] = useState('')
   const [logoutLoading, setLogoutLoading] = useState(false)
+  const [module2Progress, setModule2Progress] = useState<Module2Progress>(emptyModule2Progress)
+  const [module2ProgressError, setModule2ProgressError] = useState('')
+  const [uhPrerequisites, setUHPrerequisites] = useState<UHPrerequisites>(emptyUHPrerequisites)
+  const [uhProgressError, setUHProgressError] = useState('')
   const [currentSlideIndex, setCurrentSlideIndex] = useState(() =>
     getSlideIndex(window.location.hash),
   )
@@ -117,6 +125,45 @@ function App() {
   const [activePretestIndex, setActivePretestIndex] = useState(0)
   const [isPretestAnswerChecked, setIsPretestAnswerChecked] = useState(false)
   const [pretestSubmitted, setPretestSubmitted] = useState(false)
+
+  useEffect(() => {
+    if (!authUser) {
+      setModule2Progress(emptyModule2Progress)
+      setModule2ProgressError('')
+      setUHPrerequisites(emptyUHPrerequisites)
+      setUHProgressError('')
+      return
+    }
+
+    const storedProgress = readModule2Progress(authUser.uid)
+    setModule2Progress(storedProgress.progress)
+    setModule2ProgressError(storedProgress.error ?? '')
+    const storedUHProgress = readUHPrerequisites(authUser.uid)
+    setUHPrerequisites(storedUHProgress.value)
+    setUHProgressError(storedUHProgress.error ?? '')
+  }, [authUser])
+
+  useEffect(() => {
+    if (!authUser || currentSlideIndex < 0 || uhPrerequisites.visitedSlides.includes(currentSlideIndex)) return
+    const timeoutId = window.setTimeout(() => {
+      const visitedSlides = [...uhPrerequisites.visitedSlides, currentSlideIndex]
+      const complete = visitedSlides.length >= learningSections.reduce((count, section) => count + section.points.length, 0)
+      const next = {
+        ...uhPrerequisites,
+        visitedSlides,
+        module1Complete: uhPrerequisites.module1Complete || complete,
+      }
+      setUHPrerequisites(next)
+      setUHProgressError(saveUHPrerequisites(authUser.uid, next) ?? '')
+    }, 0)
+    return () => window.clearTimeout(timeoutId)
+  }, [authUser, currentSlideIndex, uhPrerequisites])
+
+  useEffect(() => {
+    if (authUser && currentPage === 'module3' && !module2Progress.isModul2Lulus) {
+      window.location.hash = '#modul-2'
+    }
+  }, [authUser, currentPage, module2Progress.isModul2Lulus])
 
   useEffect(() => {
     function syncPageWithHash() {
@@ -138,6 +185,30 @@ function App() {
   )
   const currentSlide = currentSlideIndex >= 0 ? slides[currentSlideIndex] : null
   const currentSection = currentSlide?.section ?? null
+  const uhAccessAllowed =
+    uhPrerequisites.devMode ||
+    (uhPrerequisites.module1Complete && module2Progress.isModul2Lulus && uhPrerequisites.module3Complete)
+
+  function handleModule2ProgressChange(progress: Module2Progress) {
+    setModule2Progress(progress)
+    if (authUser) {
+      setModule2ProgressError(saveModule2Progress(authUser.uid, progress) ?? '')
+    }
+  }
+
+  function updateUHPrerequisites(next: UHPrerequisites) {
+    setUHPrerequisites(next)
+    if (authUser) setUHProgressError(saveUHPrerequisites(authUser.uid, next) ?? '')
+  }
+
+  function enableUHDevMode() {
+    updateUHPrerequisites({
+      ...uhPrerequisites,
+      module1Complete: true,
+      module3Complete: true,
+      devMode: true,
+    })
+  }
 
   async function handleSignOut() {
     if (!firebaseAuth) {
@@ -210,7 +281,15 @@ function App() {
               <a className="nav-link" href="#rencana-belajar">Rencana belajar</a>
             </>
           )}
+          <a className={`nav-link${currentPage === 'uh' ? ' active' : ''}${uhAccessAllowed ? '' : ' nav-link-locked'}`} href="#uh" aria-label={uhAccessAllowed ? 'Ulangan Harian' : 'Ulangan Harian, terkunci'} title={uhAccessAllowed ? 'Ulangan Harian' : 'Selesaikan Modul 1, 2, dan 3 untuk membuka UH'}>
+            UH{uhAccessAllowed ? '' : ' 🔒'}
+          </a>
           <a className={`nav-link${currentPage === 'module2' ? ' active' : ''}`} href="#modul-2">Modul 2</a>
+          {module2Progress.isModul2Lulus ? (
+            <a className={`nav-link${currentPage === 'module3' ? ' active' : ''}`} href="#modul-3">Modul 3</a>
+          ) : (
+            <a className="nav-link nav-link-locked" href="#modul-2" aria-disabled="true" title="Selesaikan syarat Modul 2 untuk membuka Modul 3">Modul 3 🔒</a>
+          )}
         </nav>
         <div className="auth-user-actions">
           <span className="auth-user-email" title={authUser.email ?? undefined}>{authUser.email}</span>
@@ -274,7 +353,39 @@ function App() {
       ) : currentPage === 'module1' ? (
         <Module1Page />
       ) : currentPage === 'module2' ? (
-        <Module2Page />
+        <Module2Page progress={module2Progress} progressError={module2ProgressError} onProgressChange={handleModule2ProgressChange} />
+      ) : currentPage === 'uh' ? (
+        <UHPage
+          uid={authUser.uid}
+          email={authUser.email ?? ''}
+          accessAllowed={uhAccessAllowed}
+          prerequisites={{
+            module1: uhPrerequisites.module1Complete || uhPrerequisites.devMode,
+            module2: module2Progress.isModul2Lulus || uhPrerequisites.devMode,
+            module3: uhPrerequisites.module3Complete || uhPrerequisites.devMode,
+          }}
+          devMode={uhPrerequisites.devMode}
+          onEnableDevMode={enableUHDevMode}
+        />
+      ) : currentPage === 'module3' ? (
+        <main className="module3-page">
+          <div className="page-heading">
+            <a className="back-link" href="#beranda"><span aria-hidden="true">←</span> Beranda</a>
+            <div className="section-kicker">MODUL 3 <span className="kicker-line" /></div>
+            <h1>Kp dan derajat disosiasi</h1>
+            <p>Kamu telah memenuhi syarat Modul 2. Selesaikan materi Modul 3 agar Ulangan Harian terbuka.</p>
+          </div>
+          <section className="module3-unlocked-card" role="status">
+            <span className="module3-unlocked-icon" aria-hidden="true">✓</span>
+            <div><h2>Modul 3 terbuka</h2><p>Lanjutkan pembelajaran tentang tekanan parsial, hubungan K<sub>p</sub>–K<sub>c</sub>, dan derajat disosiasi.</p></div>
+          </section>
+          <section className="module3-unlocked-card module3-completion-card" aria-label="Status penyelesaian Modul 3">
+            <div><h2>{uhPrerequisites.module3Complete ? 'Modul 3 selesai' : 'Tandai Modul 3 selesai'}</h2><p>{uhPrerequisites.module3Complete ? 'Syarat Modul 3 untuk membuka UH sudah terpenuhi.' : 'Setelah mempelajari materi Modul 3 bersama guru, tandai penyelesaian di sini.'}</p></div>
+            {!uhPrerequisites.module3Complete && <button className="button button-primary" type="button" onClick={() => updateUHPrerequisites({ ...uhPrerequisites, module3Complete: true })}>Tandai selesai</button>}
+          </section>
+          {uhProgressError && <p className="auth-message auth-message-error" role="alert">{uhProgressError}</p>}
+          <a className="button button-primary module3-return-link" href="#modul-2">Kembali ke Modul 2</a>
+        </main>
       ) : currentPage === 'sections' ? (
         <main className="section-menu-page" id="bagian-belajar">
           <div className="page-heading">
@@ -304,21 +415,23 @@ function App() {
             <p>Pilih modul yang tersedia untuk mulai belajar. Modul lainnya akan dibuka bertahap.</p>
           </div>
           <div className="roadmap-grid">
-            {futureModules.map((module) => (
-              module.href ? (
-                <a className="roadmap-card roadmap-card-link" href={module.href} key={module.number}>
+            {futureModules.map((module) => {
+              const isModule3Unlocked = module.number === '03' && module2Progress.isModul2Lulus
+              const href = module.number === '03' && !isModule3Unlocked ? undefined : module.href
+              return href ? (
+                <a className="roadmap-card roadmap-card-link" href={href} key={module.number}>
                   <div className="roadmap-card-top"><span className="roadmap-number">{module.number}</span><span className="availability available"><i aria-hidden="true" /> SIAP DIPELAJARI</span></div>
                   <h2>{module.title}</h2>
                   <p>{module.detail}</p>
                 </a>
               ) : (
-                <article className="roadmap-card" key={module.number} aria-label={`${module.title}, belum tersedia`}>
-                  <div className="roadmap-card-top"><span className="roadmap-number">{module.number}</span><span className="availability unavailable">BELUM TERSEDIA</span></div>
+                <article className={`roadmap-card${module.number === '03' ? ' roadmap-card-locked' : ''}`} key={module.number} aria-label={`${module.title}, ${module.number === '03' ? 'terkunci' : 'belum tersedia'}`}>
+                  <div className="roadmap-card-top"><span className="roadmap-number">{module.number}</span><span className="availability unavailable">{module.number === '03' ? 'TERKUNCI 🔒' : 'BELUM TERSEDIA'}</span></div>
                   <h2>{module.title}</h2>
-                  <p>{module.detail}</p>
+                  <p>{module.number === '03' ? 'Selesaikan bacaan Modul 2 dan raih skor latihan minimal 85% untuk membuka modul ini.' : module.detail}</p>
                 </article>
               )
-            ))}
+            })}
           </div>
         </main>
       ) : currentPage === 'pretest' ? (
@@ -556,6 +669,40 @@ function App() {
             </div>
           </article>
 
+          <article className={`module-card module3-home-card${module2Progress.isModul2Lulus ? '' : ' is-locked'}`}>
+            <div className="module-number" aria-hidden="true">03</div>
+            <div className="module-content">
+              <div className="module-meta"><span>MODUL 3</span><span className="meta-separator">·</span><span>KP DAN DERAJAT DISOSIASI</span></div>
+              <h3>Kp dan derajat disosiasi</h3>
+              <p>Pelajari tekanan parsial, hubungan K<sub>p</sub>–K<sub>c</sub>, dan derajat disosiasi (α).</p>
+              {module2Progress.isModul2Lulus ? (
+                <a className="button button-module" href="#modul-3">Lanjut ke Modul 3 <span aria-hidden="true">→</span></a>
+              ) : (
+                <button className="button button-module home-module-locked" type="button" disabled title="Selesaikan bacaan Modul 2 dan raih nilai minimal 85%">
+                  <span aria-hidden="true">🔒</span> Terkunci — selesaikan Modul 2
+                </button>
+              )}
+            </div>
+            <div className="module-equation" aria-label="Modul 3 terkunci hingga syarat Modul 2 terpenuhi">
+              <span>{module2Progress.isModul2Lulus ? 'Kp · Kc · α' : '🔒 Modul 2'}</span>
+              <small>{module2Progress.isModul2Lulus ? 'SIAP DIPELAJARI' : 'MINIMAL SKOR 85%'}</small>
+            </div>
+          </article>
+
+          <article className={`module-card uh-home-card${uhAccessAllowed ? '' : ' is-locked'}`}>
+            <div className="module-number" aria-hidden="true">UH</div>
+            <div className="module-content">
+              <div className="module-meta"><span>ULANGAN HARIAN</span><span className="meta-separator">·</span><span>KESETIMBANGAN KIMIA</span></div>
+              <h3>Ulangan Harian (UH)</h3>
+              <p>Ujian teracak 60 menit tentang kesetimbangan kimia, tetapan, data konsentrasi, dan perhitungan MRS.</p>
+              <a className="button button-module" href="#uh">{uhAccessAllowed ? 'Mulai Ulangan' : 'Lihat syarat UH 🔒'} <span aria-hidden="true">→</span></a>
+            </div>
+            <div className="module-equation" aria-label="Ulangan Harian terkunci sampai tiga modul lulus">
+              <span>{uhAccessAllowed ? 'A · B · C · D' : '🔒 Modul 1–3'}</span>
+              <small>{uhAccessAllowed ? 'SIAP DIKERJAKAN' : 'WAJIB LULUS'}</small>
+            </div>
+          </article>
+
         </section>
       </main>
       )}
@@ -586,12 +733,14 @@ function getSlideHref(slide: { section: (typeof learningSections)[number]; point
   return `#materi/${slide.section.slug}/${slide.pointIndex + 1}`
 }
 
-function getPageType(hash: string): 'home' | 'sections' | 'roadmap' | 'pretest' | 'module1' | 'module2' {
+function getPageType(hash: string): 'home' | 'sections' | 'roadmap' | 'pretest' | 'module1' | 'module2' | 'module3' | 'uh' {
   if (hash === '#modul-1' || /^#modul1-bagian-(?:[1-5]|1-[1-5])$/.test(hash)) return 'module1'
   if (hash === '#bagian-belajar') return 'sections'
   if (hash === '#rencana-belajar') return 'roadmap'
   if (hash === '#pretest') return 'pretest'
   if (hash === '#modul-2') return 'module2'
+  if (hash === '#modul-3') return 'module3'
+  if (hash === '#uh') return 'uh'
   return 'home'
 }
 
