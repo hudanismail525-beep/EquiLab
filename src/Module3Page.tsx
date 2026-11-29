@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
-type Props = { onPrerequisiteChange: (passed: boolean) => void }
+type Props = { userId: string; onPrerequisiteChange: (passed: boolean) => void }
 type AnswerItem = {
   id: string
   prompt: string
@@ -16,6 +16,10 @@ function getSavedModule3Flag(key: string) {
     console.error('Tidak dapat membaca progres Modul 3:', error)
     return false
   }
+}
+
+function module3StorageKey(userId: string, key: string) {
+  return `equilab:module3:${encodeURIComponent(userId)}:${key}`
 }
 
 function saveModule3Flag(key: string, value: boolean) {
@@ -244,7 +248,7 @@ function AnswerCard({ item, value, checked, onChange }: { item: AnswerItem; valu
   return <label className="module3-answer"><span>{item.prompt}</span><select disabled={checked} value={value} onChange={(event)=>onChange(event.target.value)}><option value="">Pilih jawaban…</option>{item.options.map((option)=><option key={option}>{option}</option>)}</select>{checked&&<small className={correct?'is-correct':'is-incorrect'}>{correct?'✓ Benar':'✗ Salah'} — <b>Jawaban:</b> {item.answer}<br/><b>Pembahasan:</b> {item.explanation}</small>}</label>
 }
 
-function PracticeTab({ onPassed }: { onPassed: (passed: boolean) => void }) {
+function PracticeTab({ userId, onPassed }: { userId: string; onPassed: (passed: boolean) => void }) {
   const [answers, setAnswers] = useState<Record<string,string>>({})
   const [checked, setChecked] = useState(false)
   const [reflection, setReflection] = useState({ understood:'', challenge:'' })
@@ -252,10 +256,10 @@ function PracticeTab({ onPassed }: { onPassed: (passed: boolean) => void }) {
   const setAnswer = (id:string,value:string) => setAnswers((prev)=>({...prev,[id]:value}))
   function checkAnswers() {
     setChecked(true)
-    saveModule3Flag('equilab-module3-practice-passed', score>=85)
+    saveModule3Flag(module3StorageKey(userId, 'practice-passed'), score>=85)
     onPassed(score>=85)
   }
-  function restart() { setAnswers({}); setChecked(false); saveModule3Flag('equilab-module3-practice-passed', false); onPassed(false) }
+  function restart() { setAnswers({}); setChecked(false); saveModule3Flag(module3StorageKey(userId, 'practice-passed'), false); onPassed(false) }
   const group = (title:string, ids:string[]) => <section className="module3-activity"><h3>{title}</h3>{assessment.filter((item)=>ids.includes(item.id)).map((item)=><AnswerCard key={item.id} item={item} value={answers[item.id]??''} checked={checked} onChange={(value)=>setAnswer(item.id,value)}/>)}</section>
   return <div className="module3-sections module3-practice-content">
     <section className="module2-section"><SectionTitle number="01" title="Kegiatan 1: Stimulus Pembelajaran Kontekstual (Oksihemoglobin dalam Darah)"/><p className="module2-paragraph">Di paru-paru, kadar oksigen relatif tinggi sehingga hemoglobin mengikat oksigen dan membentuk oksihemoglobin (HbO₂):</p><Formula>Hb(aq) + O<sub>2</sub>(aq) ⇌ HbO<sub>2</sub>(aq)</Formula><p className="module2-paragraph">Sebaliknya, ketika darah mencapai jaringan tubuh, oksigen dilepaskan. Apabila kadar oksigen di sekitar hemoglobin menurun, kesetimbangan reaksi dapat bergeser ke arah pelepasan oksigen.</p>{group('Pertanyaan',[ 'k1a','k1b'])}</section>
@@ -264,14 +268,14 @@ function PracticeTab({ onPassed }: { onPassed: (passed: boolean) => void }) {
     <section className="module2-section"><SectionTitle number="04" title="Kegiatan 4: Perubahan Volume dan Tekanan pada Kesetimbangan"/><a className="module3-video button button-module2-reset" href="https://youtube.com/watch?v=LLAUPKWfYIQ" target="_blank" rel="noreferrer">▶ Video referensi Kegiatan 4 ↗</a><Formula>N<sub>2</sub>(g) + 3H<sub>2</sub>(g) ⇌ 2NH<sub>3</sub>(g)</Formula><div className="module3-table-wrap"><table className="module3-table"><thead><tr><th>Perlakuan</th><th>Koefisien gas / arah</th></tr></thead><tbody>{[['Setimbang (1,0 L)','k4t1'],['Dimampatkan (0,3 L)','k4t2'],['Diperbesar (1,3 L)','k4t3']].map(([label,id])=><tr key={id}><td>{label}</td><td>{assessment.filter(x=>x.id===id).map(item=><AnswerCard key={item.id} item={item} value={answers[item.id]??''} checked={checked} onChange={(value)=>setAnswer(item.id,value)}/>)}</td></tr>)}</tbody></table></div>{group('Pertanyaan Analisis',['k4a1','k4a2','k4a3','k4a4'])}{group('Lengkapi bagian yang rumpang',['k4b1','k4b2','k4b3','k4b4'])}</section>
     <section className="module2-section"><SectionTitle number="05" title="Kegiatan 5: Pengaruh Katalis pada Reaksi Setimbang"/><Formula>N<sub>2</sub>(g) + 3H<sub>2</sub>(g) ⇌ 2NH<sub>3</sub>(g)</Formula><div className="module3-table-wrap"><table className="module3-table"><thead><tr><th>Perlakuan sistem</th><th>Kecepatan, jumlah NH₃ setimbang, arah</th></tr></thead><tbody>{[['Tanpa katalis','k5t1'],['Dengan katalis Fe','k5t2']].map(([label,id])=><tr key={id}><td>{label}</td><td>{assessment.filter(x=>x.id===id).map(item=><AnswerCard key={item.id} item={item} value={answers[item.id]??''} checked={checked} onChange={(value)=>setAnswer(item.id,value)}/>)}</td></tr>)}</tbody></table></div>{group('Pertanyaan Analisis',['k5a1','k5a2','k5a3'])}{group('Kesimpulan Pengaruh Katalis · Lengkapi bagian rumpang',['k5b1','k5b2'])}<div className="module3-activity"><h3>Latihan Soal Mandiri (Tekanan/Volume &amp; Katalis)</h3><p><b>Soal 1.</b> Untuk 2SO₂(g) + O₂(g) ⇌ 2SO₃(g), volume diperkecil menjadi setengah: hitung koefisien gas kiri/kanan, tentukan arah pergeseran, dan jumlah SO₃ yang terbentuk.</p><p><b>Soal 2.</b> Pada CH₄(g) + 2O₂(g) ⇌ CO₂(g) + 2H₂O(g), siswa menambahkan katalis Pt pada suhu konstan: tentukan pergeseran dan pengaruh pada Kc.</p>{group('Jawaban latihan mandiri',['k5m1','k5m2','k5m3','k5m4','k5m5'])}</div></section>
     <section className="module2-section"><SectionTitle number="06" title="Kegiatan 6: Refleksi & Kesimpulan Pembelajaran"/><p className="module2-paragraph">Tuliskan 1 hal baru yang paling Anda pahami dan 1 hal yang menurut Anda paling menantang dari materi hari ini:</p><label className="module3-reflection">Hal yang sudah saya pahami dengan baik<textarea value={reflection.understood} onChange={(event)=>setReflection((r)=>({...r,understood:event.target.value}))} rows={3}/></label><label className="module3-reflection">Hal yang masih perlu saya latih lebih lanjut<textarea value={reflection.challenge} onChange={(event)=>setReflection((r)=>({...r,challenge:event.target.value}))} rows={3}/></label></section>
-    <section className="module3-score-area"><button type="button" className="button button-primary" onClick={checkAnswers}>Periksa Jawaban &amp; Pembahasan</button>{checked&&<div className={`module3-score ${score>=85?'passed':''}`} role="status"><b>Skor otomatis: {score}% ({assessment.filter(item=>answers[item.id]===item.answer).length}/{assessment.length})</b><p>{score>=85?'Lulus latihan. Syarat nilai Modul 3 terpenuhi.':'Belum mencapai 85%. Perbaiki jawaban yang salah lalu periksa kembali.'} Pembahasan lengkap setiap butir ditampilkan di bawah jawaban.</p>{score>=85&&<p>Untuk menuntaskan Modul 3, pastikan juga sudah menekan tombol konfirmasi setelah membaca seluruh materi.</p>}</div>}{checked&&<><button type="button" className="button-module2-reset" onClick={()=>{setChecked(false);saveModule3Flag('equilab-module3-practice-passed',false);onPassed(false)}}>Perbaiki jawaban</button><button type="button" className="button-module2-reset" onClick={restart}>Ulangi latihan</button></>}</section>
+    <section className="module3-score-area"><button type="button" className="button button-primary" onClick={checkAnswers}>Periksa Jawaban &amp; Pembahasan</button>{checked&&<div className={`module3-score ${score>=85?'passed':''}`} role="status"><b>Skor otomatis: {score}% ({assessment.filter(item=>answers[item.id]===item.answer).length}/{assessment.length})</b><p>{score>=85?'Lulus latihan. Syarat nilai Modul 3 terpenuhi.':'Belum mencapai 85%. Perbaiki jawaban yang salah lalu periksa kembali.'} Pembahasan lengkap setiap butir ditampilkan di bawah jawaban.</p>{score>=85&&<p>Untuk menuntaskan Modul 3, pastikan juga sudah menekan tombol konfirmasi setelah membaca seluruh materi.</p>}</div>}{checked&&<><button type="button" className="button-module2-reset" onClick={()=>{setChecked(false);saveModule3Flag(module3StorageKey(userId, 'practice-passed'),false);onPassed(false)}}>Perbaiki jawaban</button><button type="button" className="button-module2-reset" onClick={restart}>Ulangi latihan</button></>}</section>
   </div>
 }
 
-function Module3Page({ onPrerequisiteChange }: Props) {
+function Module3Page({ userId, onPrerequisiteChange }: Props) {
   const [activeTab, setActiveTab] = useState<'reading'|'simulation'|'practice'>('reading')
-  const [readConfirmed, setReadConfirmed] = useState(() => getSavedModule3Flag('equilab-module3-read-confirmed'))
-  const [practicePassed, setPracticePassed] = useState(() => getSavedModule3Flag('equilab-module3-practice-passed'))
+  const [readConfirmed, setReadConfirmed] = useState(() => getSavedModule3Flag(module3StorageKey(userId, 'read-confirmed')))
+  const [practicePassed, setPracticePassed] = useState(() => getSavedModule3Flag(module3StorageKey(userId, 'practice-passed')))
   const complete = readConfirmed && practicePassed
   useEffect(()=>onPrerequisiteChange(complete),[complete,onPrerequisiteChange])
   return <main className="module2-page module3-page">
@@ -282,9 +286,9 @@ function Module3Page({ onPrerequisiteChange }: Props) {
       <button type="button" role="tab" aria-selected={activeTab==='simulation'} className={activeTab==='simulation'?'active':''} onClick={()=>setActiveTab('simulation')}>02 · Simulasi</button>
       <button type="button" role="tab" aria-selected={activeTab==='practice'} className={activeTab==='practice'?'active':''} onClick={()=>setActiveTab('practice')}>03 · Latihan &amp; LKPD</button>
     </div>
-    {activeTab==='reading'&&<ReadingTab onRead={()=>{saveModule3Flag('equilab-module3-read-confirmed',true);setReadConfirmed(true);window.scrollTo({top:0,behavior:'smooth'})}}/>}
+    {activeTab==='reading'&&<ReadingTab onRead={()=>{saveModule3Flag(module3StorageKey(userId, 'read-confirmed'),true);setReadConfirmed(true);window.scrollTo({top:0,behavior:'smooth'})}}/>}
     {activeTab==='simulation'&&<SimulationTab/>}
-    {activeTab==='practice'&&<PracticeTab onPassed={setPracticePassed}/>}
+    {activeTab==='practice'&&<PracticeTab userId={userId} onPassed={setPracticePassed}/>}
   </main>
 }
 
