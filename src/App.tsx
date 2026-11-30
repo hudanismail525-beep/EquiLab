@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { signOut } from 'firebase/auth'
 import { useAuth } from './useAuth'
 import AuthPage from './AuthPage'
@@ -242,6 +242,18 @@ function App() {
       .then((error) => setStudentProgressSyncError(error ?? ''))
   }, [authUser])
 
+  function navigateMainNav(event: ReactMouseEvent<HTMLElement>) {
+    if (currentPage !== 'teacher' || !(event.target instanceof Element)) return
+    const link = event.target.closest('a')
+    if (!link || !event.currentTarget.contains(link) || link.origin !== window.location.origin || !link.hash) return
+
+    event.preventDefault()
+    window.history.pushState(null, '', `/${link.hash}`)
+    setCurrentSlideIndex(getSlideIndex(link.hash))
+    setCurrentPage(getPageType('/', link.hash))
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   useEffect(() => {
     if (authLoading || currentPage !== 'teacher' || isTeacher) return
 
@@ -446,7 +458,7 @@ function App() {
           <span className="brand-mark" aria-hidden="true">⇌</span>
           <span className="brand-name">EquiLab <b>11</b></span>
         </a>
-        <nav className="main-nav" aria-label="Navigasi utama">
+        <nav className="main-nav" aria-label="Navigasi utama" onClick={navigateMainNav}>
           <a className={`nav-link${!currentSlide && currentPage === 'home' ? ' active' : ''}`} href="#beranda">Beranda</a>
           <a className={`nav-link${currentPage === 'pretest' ? ' active' : ''}`} href="#pretest">Pretest</a>
           {currentSection ? (
