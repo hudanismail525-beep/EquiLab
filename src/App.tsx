@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { signOut } from 'firebase/auth'
 import { useAuth } from './useAuth'
 import AuthPage from './AuthPage'
@@ -9,6 +9,9 @@ import Module3Page from './Module3Page'
 import UHPage from './UHPage'
 import { emptyModule2Progress, readModule2Progress, saveModule2Progress, type Module2Progress } from './module2Progress'
 import { emptyUHPrerequisites, readUHPrerequisites, saveUHPrerequisites, type UHPrerequisites } from './uhProgress'
+import { isTeacherEmail } from './config/teacherAccess'
+import { syncStudentProgress, type StudentProgressUpdate } from './studentProgress'
+import TeacherPanelPage from './TeacherPanelPage'
 import './App.css'
 
 const learningSections = [
@@ -214,6 +217,7 @@ function App() {
   const [logoutLoading, setLogoutLoading] = useState(false)
   const [module2Progress, setModule2Progress] = useState<Module2Progress>(emptyModule2Progress)
   const [module2ProgressError, setModule2ProgressError] = useState('')
+  const [studentProgressSyncError, setStudentProgressSyncError] = useState('')
   const [progressLoadedUid, setProgressLoadedUid] = useState<string | null>(null)
   const [uhPrerequisites, setUHPrerequisites] = useState<UHPrerequisites>(emptyUHPrerequisites)
   const [uhProgressError, setUHProgressError] = useState('')
@@ -221,7 +225,7 @@ function App() {
     getSlideIndex(window.location.hash),
   )
   const [currentPage, setCurrentPage] = useState(() =>
-    getPageType(window.location.hash),
+    getPageType(window.location.pathname, window.location.hash),
   )
   const [pretestAnswers, setPretestAnswers] = useState<
     Record<string, { answer: number; questionVersion: string }>
@@ -229,6 +233,21 @@ function App() {
   const [activePretestIndex, setActivePretestIndex] = useState(0)
   const [isPretestAnswerChecked, setIsPretestAnswerChecked] = useState(false)
   const [pretestSubmitted, setPretestSubmitted] = useState(false)
+  const isTeacher = isTeacherEmail(authUser?.email)
+  const lastModule3SyncRef = useRef<string | null>(null)
+
+  const pushStudentProgress = useCallback((update: StudentProgressUpdate) => {
+    if (!authUser) return
+    void syncStudentProgress(authUser.uid, authUser.email ?? '', authUser.displayName, update)
+      .then((error) => setStudentProgressSyncError(error ?? ''))
+  }, [authUser])
+
+  useEffect(() => {
+    if (authLoading || currentPage !== 'teacher' || isTeacher) return
+
+    window.location.replace('/')
+  }, [authLoading, currentPage, isTeacher])
+
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       if (!authUser) {
@@ -266,9 +285,12 @@ function App() {
       }
       setUHPrerequisites(next)
       setUHProgressError(saveUHPrerequisites(authUser.uid, next) ?? '')
+      if (!uhPrerequisites.module1Complete && next.module1Complete) {
+        pushStudentProgress({ module1Complete: true })
+      }
     }, 0)
     return () => window.clearTimeout(timeoutId)
-  }, [authUser, currentSlideIndex, uhPrerequisites, progressLoadedUid])
+  }, [authUser, currentSlideIndex, uhPrerequisites, progressLoadedUid, pushStudentProgress])
 
   useEffect(() => {
     if (authUser && progressLoadedUid === authUser.uid && currentPage === 'module3' && !module2Progress.isModul2Lulus) {
@@ -279,12 +301,16 @@ function App() {
   useEffect(() => {
     function syncPageWithHash() {
       setCurrentSlideIndex(getSlideIndex(window.location.hash))
-      setCurrentPage(getPageType(window.location.hash))
+      setCurrentPage(getPageType(window.location.pathname, window.location.hash))
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
 
     window.addEventListener('hashchange', syncPageWithHash)
-    return () => window.removeEventListener('hashchange', syncPageWithHash)
+    window.addEventListener('popstate', syncPageWithHash)
+    return () => {
+      window.removeEventListener('hashchange', syncPageWithHash)
+      window.removeEventListener('popstate', syncPageWithHash)
+    }
   }, [])
 
   const slides = learningSections.flatMap((section) =>
@@ -308,6 +334,10 @@ function App() {
       setModule2ProgressError(saveModule2Progress(authUser.uid, progress) ?? '')
       setUHProgressError(saveUHPrerequisites(authUser.uid, nextPrerequisites) ?? '')
     }
+    pushStudentProgress({
+      module2Score: progress.skorLatihan,
+      module2Passed: progress.isModul2Lulus,
+    })
   }
 
   function updateUHPrerequisites(next: UHPrerequisites) {
@@ -315,16 +345,26 @@ function App() {
     if (authUser) setUHProgressError(saveUHPrerequisites(authUser.uid, next) ?? '')
   }
 
-  const updateModule3Prerequisite = useCallback((passed: boolean) => {
-    if (uhPrerequisites.module3Complete === passed) return
-    const next = { ...uhPrerequisites, module3Complete: passed }
-    setUHPrerequisites(next)
-    if (authUser) setUHProgressError(saveUHPrerequisites(authUser.uid, next) ?? '')
-  }, [uhPrerequisites, authUser])
+  const updateModule3Progress = useCallback((progress: { score: number | null; complete: boolean }) => {
+    const syncKey = `${authUser?.uid ?? ''}:${progress.score ?? 'none'}:${progress.complete}`
+    if (lastModule3SyncRef.current === syncKey) return
+    lastModule3SyncRef.current = syncKey
+
+    if (uhPrerequisites.module3Complete !== progress.complete) {
+      const next = { ...uhPrerequisites, module3Complete: progress.complete }
+      setUHPrerequisites(next)
+      if (authUser) setUHProgressError(saveUHPrerequisites(authUser.uid, next) ?? '')
+    }
+    pushStudentProgress({
+      module3Score: progress.score,
+      module3Passed: progress.complete,
+    })
+  }, [authUser, pushStudentProgress, uhPrerequisites])
 
   function updateModule1Prerequisite(complete: boolean) {
     if (uhPrerequisites.module1Complete === complete) return
     updateUHPrerequisites({ ...uhPrerequisites, module1Complete: complete })
+    pushStudentProgress({ module1Complete: complete })
   }
 
   function enableUHDevMode() {
@@ -426,6 +466,9 @@ function App() {
           ) : (
             <a className="nav-link nav-link-locked" href="#modul-2" aria-disabled="true" title="Selesaikan syarat Modul 2 untuk membuka Modul 3">Modul 3 🔒</a>
           )}
+          {isTeacher && (
+            <a className={`nav-link${currentPage === 'teacher' ? ' active' : ''}`} href="/panel-guru">Panel Guru</a>
+          )}
         </nav>
         <div className="auth-user-actions">
           <span className="auth-user-email" title={authUser.email ?? undefined}>{authUser.email}</span>
@@ -436,6 +479,7 @@ function App() {
       </header>
       {logoutError && <p className="auth-message auth-message-error auth-session-error" role="alert">{logoutError}</p>}
       {uhProgressError && <p className="auth-message auth-message-error" role="alert">{uhProgressError}</p>}
+      {studentProgressSyncError && <p className="auth-message auth-message-error" role="alert">{studentProgressSyncError}</p>}
 
       {currentSlide ? (
         <main className="lesson-page" aria-labelledby="lesson-title">
@@ -505,7 +549,9 @@ function App() {
           onEnableDevMode={enableUHDevMode}
         />
       ) : currentPage === 'module3' ? (
-        <Module3Page userId={authUser.uid} onPrerequisiteChange={updateModule3Prerequisite} />
+        <Module3Page userId={authUser.uid} onProgressChange={updateModule3Progress} />
+      ) : currentPage === 'teacher' ? (
+        <TeacherPanelPage />
       ) : currentPage === 'sections' ? (
         <main className="section-menu-page" id="bagian-belajar">
           <div className="page-heading">
@@ -853,7 +899,8 @@ function getSlideHref(slide: { section: (typeof learningSections)[number]; point
   return `#materi/${slide.section.slug}/${slide.pointIndex + 1}`
 }
 
-function getPageType(hash: string): 'home' | 'sections' | 'roadmap' | 'pretest' | 'module1' | 'module2' | 'module3' | 'uh' {
+function getPageType(pathname: string, hash: string): 'home' | 'sections' | 'roadmap' | 'pretest' | 'module1' | 'module2' | 'module3' | 'uh' | 'teacher' {
+  if (pathname === '/panel-guru' || hash === '#panel-guru' || hash === '#/panel-guru') return 'teacher'
   if (hash === '#modul-1' || /^#modul1-bagian-(?:[1-5]|1-[1-5])$/.test(hash)) return 'module1'
   if (hash === '#bagian-belajar') return 'sections'
   if (hash === '#rencana-belajar') return 'roadmap'

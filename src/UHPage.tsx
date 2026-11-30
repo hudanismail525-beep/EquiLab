@@ -4,6 +4,7 @@ import {
   readActiveAttempt,
   saveActiveAttempt,
   saveFinalAttempt,
+  syncActiveAttemptToFirestore,
   syncAttemptToFirestore,
   type ActiveUHAttempt,
   type UHAttemptRecord,
@@ -203,10 +204,13 @@ function UHPage({ uid, email, accessAllowed, prerequisites, devMode, onEnableDev
         setAttempt(restored.attempt)
         setPhase('exam')
         setClock(Date.now())
+        void syncActiveAttemptToFirestore(uid, email, restored.attempt).then((error) => {
+          if (error) setSyncMessage(error)
+        })
       }
     }, 0)
     return () => window.clearTimeout(timeoutId)
-  }, [accessAllowed, uid])
+  }, [accessAllowed, email, uid])
 
   useEffect(() => {
     function syncFullscreenState() {
@@ -263,6 +267,9 @@ function UHPage({ uid, email, accessAllowed, prerequisites, devMode, onEnableDev
       setAttempt(updated)
       const saveError = saveActiveAttempt(uid, updated)
       if (saveError) setNotice(saveError)
+      void syncActiveAttemptToFirestore(uid, email, updated).then((error) => {
+        if (error) setSyncMessage(error)
+      })
       if (updated.riwayatPelanggaran.length >= 3) {
         finishRef.current(updated, 'locked')
       } else {
@@ -307,7 +314,7 @@ function UHPage({ uid, email, accessAllowed, prerequisites, devMode, onEnableDev
       document.removeEventListener('contextmenu', handleContextMenu)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [attempt, phase, uid])
+  }, [attempt, email, phase, uid])
 
   async function beginExam() {
     if (starting) return
@@ -343,6 +350,9 @@ function UHPage({ uid, email, accessAllowed, prerequisites, devMode, onEnableDev
       setAttempt(freshAttempt)
       setPhase('exam')
       setClock(Date.now())
+      void syncActiveAttemptToFirestore(uid, email, freshAttempt).then((error) => {
+        if (error) setSyncMessage(error)
+      })
     } catch (error) {
       setNotice(error instanceof Error
         ? `Layar penuh tidak dapat diaktifkan: ${error.message}. Izinkan fullscreen lalu coba kembali.`
@@ -475,6 +485,7 @@ function UHPage({ uid, email, accessAllowed, prerequisites, devMode, onEnableDev
       </header>
       <div className="uh-exam-meta"><span>3 pelanggaran akan mengunci ujian</span><span>Pelanggaran: <b>{attempt.riwayatPelanggaran.length}/3</b></span></div>
       {notice && <p className="uh-message" role="alert">{notice}</p>}
+      {syncMessage && <p className="uh-sync-warning" role="status">{syncMessage}</p>}
       {isRestoringFullscreen && (
         <div className="uh-fullscreen-overlay" role="dialog" aria-modal="true" aria-labelledby="uh-fullscreen-title">
           <div><h2 id="uh-fullscreen-title">Ujian memerlukan layar penuh</h2><p>Waktu ujian tetap berjalan. Aktifkan kembali layar penuh untuk melanjutkan.</p><button className="uh-primary-button" type="button" onClick={() => void restoreFullscreen()}>Kembali ke layar penuh</button></div>

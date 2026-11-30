@@ -1,0 +1,113 @@
+.teacher-dashboard {
+  width: min(100% - 64px, 1280px);
+  min-height: calc(100vh - 78px);
+  margin: 0 auto;
+  padding: 34px 0 50px;
+  color: #172033;
+}
+
+.teacher-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 24px; }
+.teacher-header h1 { margin: 4px 0 7px; font-size: clamp(30px, 4vw, 42px); letter-spacing: -1.6px; }
+.teacher-header > div > p:last-child { margin: 0; color: #64748b; font-size: 13px; }
+.teacher-eyebrow { margin: 0; color: #6d4cc3; font-size: 10px; font-weight: 800; letter-spacing: 1.1px; }
+.teacher-export-button, .teacher-secondary-button, .teacher-reset-button {
+  min-height: 39px;
+  padding: 0 13px;
+  border: 1px solid #d9d3e8;
+  border-radius: 8px;
+  color: #45336d;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 750;
+}
+.teacher-export-button { border-color: #5d43a1; color: #fff; background: #5d43a1; }
+.teacher-export-button:hover { background: #49347f; }
+.teacher-export-button:disabled, .teacher-reset-button:disabled { cursor: wait; opacity: .6; }
+.teacher-stat-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-bottom: 24px; }
+.teacher-stat-card { min-height: 106px; display: flex; flex-direction: column; justify-content: space-between; padding: 16px; border: 1px solid #e6e2ef; border-radius: 12px; background: #fff; box-shadow: 0 6px 20px #11182708; }
+.teacher-stat-card span { color: #64748b; font-size: 11px; font-weight: 700; line-height: 1.5; }
+.teacher-stat-card strong { color: #34265a; font-size: 29px; line-height: 1; }
+.teacher-stat-card.has-warning { border-color: #fecaca; background: #fff7f7; }
+.teacher-stat-card.has-warning strong { color: #b91c1c; }
+.teacher-error { margin: 0 0 14px; padding: 11px 13px; border: 1px solid #fecaca; border-radius: 8px; color: #991b1b; background: #fef2f2; font-size: 12px; line-height: 1.6; }
+.teacher-loading { margin: 0 0 14px; color: #64748b; font-size: 12px; }
+.teacher-tabs { display: flex; gap: 5px; overflow-x: auto; margin-bottom: 15px; padding: 5px; border: 1px solid #e8e4ef; border-radius: 10px; background: #f8f7fb; }
+.teacher-tabs button { flex: 1 0 auto; min-height: 39px; padding: 0 13px; border: 0; border-radius: 7px; color: #64748b; background: transparent; cursor: pointer; font: inherit; font-size: 11px; font-weight: 750; }
+.teacher-tabs button.active { color: #4c3680; background: #fff; box-shadow: 0 2px 8px #11182712; }
+.teacher-panel-section { min-width: 0; padding: 17px; border: 1px solid #e7e5ed; border-radius: 12px; background: #fff; box-shadow: 0 6px 20px #11182708; }
+.teacher-controls { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 14px; }
+.teacher-controls label, .teacher-grading > label, .teacher-grade-box label { display: grid; gap: 6px; color: #475569; font-size: 10px; font-weight: 750; }
+.teacher-controls input, .teacher-controls select, .teacher-grading select, .teacher-grade-box input {
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid #dfe3ea;
+  border-radius: 7px;
+  color: #172033;
+  background: #fff;
+  font: inherit;
+  font-size: 12px;
+}
+.teacher-controls .teacher-search { flex: 1 1 250px; }
+.teacher-search input { width: 100%; }
+.teacher-result-count { margin-left: auto; color: #64748b; font-size: 11px; }
+.teacher-table-wrap { width: 100%; overflow: auto; border: 1px solid #e7e9ef; border-radius: 9px; }
+.teacher-table { width: 100%; border-collapse: collapse; color: #334155; font-size: 10px; text-align: left; }
+.teacher-table th, .teacher-table td { min-width: 82px; padding: 10px 9px; border-bottom: 1px solid #edf0f4; vertical-align: middle; }
+.teacher-table th { position: sticky; top: 0; z-index: 1; color: #514078; background: #f8f6fc; font-size: 9px; font-weight: 800; white-space: nowrap; }
+.teacher-table td:first-child { min-width: 175px; }
+.teacher-table td:first-child b, .teacher-table td small { display: block; }
+.teacher-table td:first-child small, .teacher-table td > small { margin-top: 4px; color: #8490a2; font-size: 9px; }
+.teacher-table tbody tr:last-child td { border-bottom: 0; }
+.teacher-table tbody tr.has-violation { background: #fff1f2; }
+.teacher-table tbody tr.has-violation td { border-bottom-color: #fecdd3; }
+.teacher-status { display: inline-flex; min-height: 23px; align-items: center; padding: 3px 7px; border-radius: 999px; color: #475569; background: #f1f5f9; font-size: 9px; font-weight: 800; white-space: nowrap; }
+.teacher-status.status-in-progress { color: #92400e; background: #fef3c7; }
+.teacher-status.status-submitted, .teacher-status.status-auto-submitted { color: #166534; background: #dcfce7; }
+.teacher-status.status-locked { color: #991b1b; background: #fee2e2; }
+.teacher-status.status-reset, .teacher-status.status-none { color: #64748b; background: #f1f5f9; }
+.teacher-empty { padding: 26px !important; color: #64748b; text-align: center; }
+.teacher-actions { min-width: 190px !important; }
+.teacher-actions button { margin: 2px; }
+.teacher-reset-button { border-color: #fecaca; color: #991b1b; }
+.teacher-reset-button:hover { background: #fef2f2; }
+.teacher-grading { display: grid; gap: 18px; }
+.teacher-grading > label { max-width: 540px; }
+.teacher-essay-list { display: grid; gap: 12px; }
+.teacher-essay-card { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(250px, .8fr); gap: 16px; padding: 15px; border: 1px solid #e7e5ed; border-radius: 10px; background: #fff; }
+.teacher-essay-card h3 { margin: 7px 0 10px; color: #263248; font-size: 12px; line-height: 1.6; }
+.teacher-student-answer { min-height: 53px; margin: 0; padding: 10px; border-radius: 7px; color: #334155; background: #f8fafc; font-size: 11px; line-height: 1.7; white-space: pre-wrap; }
+.teacher-essay-card aside { padding: 11px; border-radius: 8px; color: #514078; background: #f8f6fc; font-size: 10px; line-height: 1.6; }
+.teacher-essay-card aside > b { font-size: 10px; }
+.teacher-essay-card aside p { margin: 6px 0; }
+.teacher-essay-card aside ul { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 17px; }
+.teacher-grade-box { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; padding: 15px; border: 1px solid #ddd6fe; border-radius: 10px; background: #faf8ff; }
+.teacher-grade-box label { min-width: 150px; }
+.teacher-grade-box input { width: 150px; }
+.teacher-grade-box p { flex: 1 1 290px; margin: 0; color: #475569; font-size: 11px; line-height: 1.6; }
+.teacher-empty-card { margin: 0; padding: 24px; border: 1px dashed #d7dce5; border-radius: 9px; color: #64748b; font-size: 12px; text-align: center; }
+.teacher-modal-backdrop { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 18px; background: #111827aa; }
+.teacher-modal { position: relative; width: min(100%, 520px); max-height: 85vh; overflow: auto; padding: 24px; border-radius: 13px; background: #fff; box-shadow: 0 20px 70px #0004; }
+.teacher-modal h2 { margin: 8px 0 17px; color: #172033; font-size: 21px; }
+.teacher-modal > p:not(.teacher-eyebrow) { color: #64748b; font-size: 12px; }
+.teacher-modal ol { display: grid; gap: 9px; margin: 0 0 19px; padding-left: 20px; }
+.teacher-modal li { padding: 10px; border-radius: 7px; color: #991b1b; background: #fff1f2; font-size: 11px; }
+.teacher-modal li time, .teacher-modal li span { display: block; }
+.teacher-modal li time { margin-bottom: 4px; color: #7f1d1d; font-weight: 750; }
+.teacher-modal-close { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; border: 0; border-radius: 50%; color: #64748b; background: #f1f5f9; cursor: pointer; font-size: 20px; }
+
+@media (max-width: 760px) {
+  .teacher-dashboard { width: min(100% - 32px, 1280px); padding-top: 22px; }
+  .teacher-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .teacher-header { align-items: flex-start; flex-direction: column; }
+}
+
+@media (max-width: 560px) {
+  .teacher-dashboard { width: calc(100% - 24px); }
+  .teacher-panel-section { padding: 10px; }
+  .teacher-essay-card { grid-template-columns: 1fr; }
+  .teacher-grade-box { align-items: stretch; flex-direction: column; }
+  .teacher-grade-box .teacher-export-button { width: 100%; }
+  .teacher-result-count { width: 100%; margin-left: 0; }
+}
