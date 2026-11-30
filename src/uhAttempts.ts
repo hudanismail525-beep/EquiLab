@@ -2,7 +2,7 @@ import { doc, setDoc } from 'firebase/firestore'
 import { firebaseConfigError, firebaseDb } from './firebase.js'
 import type { PaketSoalUH } from './data/bankSoalUH'
 
-export type UHStatus = 'submitted' | 'auto-submitted' | 'locked'
+export type UHStatus = 'in-progress' | 'submitted' | 'auto-submitted' | 'locked' | 'reset'
 export type AttemptAnswers = Record<string, string | string[]>
 export type ViolationRecord = { jenis: string; timestamp: string }
 
@@ -28,6 +28,9 @@ export type UHAttemptRecord = {
   skorObjektif: number
   jawabanObjektif: Record<string, string | string[]>
   jawabanUraian: Record<string, string>
+  skorUraian?: number | null
+  nilaiAkhir?: number | null
+  waktuKoreksi?: string
 }
 
 function attemptsStorageKey(userId: string) {
@@ -89,5 +92,36 @@ export async function syncAttemptToFirestore(record: UHAttemptRecord): Promise<s
     return error instanceof Error
       ? `Rekaman tersimpan lokal, tetapi sinkronisasi Firestore gagal: ${error.message}`
       : 'Rekaman tersimpan lokal, tetapi sinkronisasi Firestore gagal.'
+  }
+}
+
+export async function syncActiveAttemptToFirestore(
+  userId: string,
+  email: string,
+  attempt: ActiveUHAttempt,
+): Promise<string | null> {
+  if (!firebaseDb) return firebaseConfigError ?? 'Firestore belum dikonfigurasi; ujian aktif hanya tersimpan di perangkat ini.'
+  try {
+    await setDoc(doc(firebaseDb, 'uh_attempts', attempt.attemptId), {
+      attemptId: attempt.attemptId,
+      uid: userId,
+      email,
+      tipeSoal: attempt.tipeSoal,
+      waktuMulai: attempt.waktuMulai,
+      waktuSelesai: '',
+      statusUjian: 'in-progress',
+      jumlahPelanggaran: attempt.riwayatPelanggaran.length,
+      riwayatPelanggaran: attempt.riwayatPelanggaran,
+      skorObjektif: 0,
+      jawabanObjektif: {},
+      jawabanUraian: {},
+      skorUraian: null,
+      nilaiAkhir: null,
+    }, { merge: true })
+    return null
+  } catch (error) {
+    return error instanceof Error
+      ? `Ujian aktif tersimpan lokal, tetapi sinkronisasi Firestore gagal: ${error.message}`
+      : 'Ujian aktif tersimpan lokal, tetapi sinkronisasi Firestore gagal.'
   }
 }
