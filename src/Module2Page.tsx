@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
-import { MODULE2_PASS_MARK, type Module2Progress } from './module2Progress'
+import { isModule2Passed, MODULE2_PASS_MARK, type Module2Progress } from './module2Progress'
 
 type Module2PageProps = {
   progress: Module2Progress
@@ -294,7 +294,7 @@ function Module2Page({ progress, progressError, onProgressChange }: Module2PageP
     onProgressChange({
       ...progress,
       isBacaanSelesai: true,
-      isModul2Lulus: progress.skorLatihan !== null && progress.skorLatihan >= MODULE2_PASS_MARK,
+      isModul2Lulus: isModule2Passed({ ...progress, isBacaanSelesai: true }),
     })
   }
 
@@ -308,7 +308,7 @@ function Module2Page({ progress, progressError, onProgressChange }: Module2PageP
       ...progress,
       skorLatihan: score,
       isLatihanLulus: score >= MODULE2_PASS_MARK,
-      isModul2Lulus: progress.isBacaanSelesai && score >= MODULE2_PASS_MARK,
+      isModul2Lulus: isModule2Passed({ ...progress, skorLatihan: score }),
     })
   }
 

@@ -141,7 +141,7 @@ function Module1Simulation() {
   )
 }
 
-function Module1Page({ onComplete }: { onComplete: (complete: boolean) => void }) {
+function Module1Page() {
   const [answers, setAnswers] = useState<Record<string, PracticeAnswer>>({})
   const [activeQuestionIndex, setActiveQuestionIndex] = useState(0)
   const activeQuestion = module1Questions[activeQuestionIndex]
@@ -363,7 +363,6 @@ function Module1Page({ onComplete }: { onComplete: (complete: boolean) => void }
                   className="button button-primary module1-next-question"
                   type="button"
                   onClick={() => {
-                    if (activeQuestionIndex === module1Questions.length - 1) onComplete(true)
                     setActiveQuestionIndex((index) => index + 1)
                   }}
                 >

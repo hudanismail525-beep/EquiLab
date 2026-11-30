@@ -43,8 +43,9 @@
 
 .brand-name { font-size: 19px; font-weight: 750; letter-spacing: -.7px; }
 .brand-name b { padding-left: 2px; color: var(--violet); font-size: 13px; vertical-align: top; }
-.main-nav { height: 100%; display: flex; align-items: center; gap: 32px; }
-.nav-link { min-height: 76px; position: relative; display: grid; place-items: center; color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 650; }
+.main-nav { min-width: 0; flex: 1 1 auto; height: 100%; display: flex; align-items: center; gap: 24px; overflow-x: auto; scrollbar-width: none; }
+.main-nav::-webkit-scrollbar { display: none; }
+.nav-link { min-height: 76px; flex: 0 0 auto; position: relative; display: grid; place-items: center; color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 650; }
 .nav-link:hover, .nav-link.active { color: var(--ink); }
 .nav-link-locked { color: #64748b; }
 .nav-link-locked:hover { color: #5b3aa5; }
@@ -109,6 +110,7 @@
 
 .module-card { display: grid; grid-template-columns: 64px minmax(0, 1fr) 210px; align-items: center; gap: 23px; padding: 26px; border: 1px solid #ded5f5; border-radius: 15px; background: linear-gradient(110deg, #fff 53%, #faf8ff 100%); box-shadow: 0 8px 24px #3020570a; }
 .module2-home-card { margin-top: 16px; }
+.module2-home-card.is-locked { border-color: var(--border); background: linear-gradient(110deg, #fff 53%, #f8fafc 100%); }
 .module3-home-card { margin-top: 16px; }
 .uh-home-card { margin-top: 16px; }
 .uh-home-card.is-locked { border-color: var(--border); background: linear-gradient(110deg, #fff 53%, #f8fafc 100%); }
@@ -116,6 +118,10 @@
 .module3-home-card.is-locked { border-color: var(--border); background: linear-gradient(110deg, #fff 53%, #f8fafc 100%); }
 .home-module-locked { border: 0; cursor: not-allowed; opacity: .7; }
 .home-module-locked:hover { transform: none; background: var(--violet); }
+.module-access-locked { width: min(100% - 64px, 760px); min-height: 300px; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0 auto; padding: 32px 18px; text-align: center; }
+.module-access-locked > span { font-size: 35px; }
+.module-access-locked h1 { margin: 12px 0 5px; font-size: clamp(26px, 4vw, 36px); }
+.module-access-locked p { max-width: 600px; margin: 0 0 17px; color: var(--muted); font-size: 14px; line-height: 1.7; }
 .module3-page { width: min(100% - 64px, 860px); min-height: calc(100vh - 78px); min-height: calc(100dvh - 78px); margin: 0 auto; padding: 24px 0 32px; }
 .module3-unlocked-card { display: flex; align-items: flex-start; gap: 14px; padding: 22px; border: 1px solid #86efac; border-radius: 14px; color: #14532d; background: #f0fdf4; }
 .module3-unlocked-icon { width: 34px; height: 34px; display: grid; flex: 0 0 34px; place-items: center; border-radius: 50%; color: #fff; background: #16a34a; font-size: 18px; font-weight: 800; }
@@ -553,6 +559,8 @@
 .unavailable { color: #64748b; background: #e9eef5; white-space: nowrap; }
 .roadmap-card h3 { margin: 15px 0 6px; color: #334155; font-size: 14px; letter-spacing: -.2px; }
 .roadmap-card p { margin: 0; color: #64748b; font-size: 12px; line-height: 1.6; }
+.roadmap-card-locked { border-color: #fecaca; background: #fffafa; }
+.roadmap-locked-action { margin-top: 12px; padding: 7px 10px; border: 1px solid #d9d3e8; border-radius: 7px; color: #514078; background: #fff; cursor: pointer; font: inherit; font-size: 10px; font-weight: 750; }
 
 .footer { min-height: 82px; display: flex; align-items: center; justify-content: space-between; gap: 18px; border-top: 1px solid var(--border); color: #64748b; font-size: 11px; }
 .footer-brand .brand-mark { width: 29px; height: 29px; border-radius: 8px; font-size: 18px; }
@@ -587,7 +595,7 @@
   .brand-mark { width: 32px; height: 32px; }
   .brand-name { font-size: 17px; }
   .course-label { font-size: 8px; }
-  .main-nav { width: 100%; height: 39px; justify-content: space-around; gap: 8px; order: 2; }
+  .main-nav { width: 100%; height: 39px; justify-content: flex-start; gap: 15px; order: 2; }
   .nav-link { min-height: 39px; font-size: 10px; }
   .nav-link.active::after { bottom: 0; }
   .hero-section { grid-template-columns: 1fr; gap: 25px; padding: 39px 0 43px; }

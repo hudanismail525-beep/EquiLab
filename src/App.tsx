@@ -6,9 +6,10 @@ import { firebaseAuth, firebaseConfigError } from './firebase.js'
 import Module1Page from './Module1Page'
 import Module2Page from './Module2Page'
 import Module3Page from './Module3Page'
+import { readModule3Progress } from './module3Progress'
 import UHPage from './UHPage'
-import { emptyModule2Progress, readModule2Progress, saveModule2Progress, type Module2Progress } from './module2Progress'
-import { emptyUHPrerequisites, readUHPrerequisites, saveUHPrerequisites, type UHPrerequisites } from './uhProgress'
+import { emptyModule2Progress, isModule2Passed, readModule2Progress, saveModule2Progress, type Module2Progress } from './module2Progress'
+import { emptyUHPrerequisites, MODULE1_SLIDE_COUNT, readUHPrerequisites, saveUHPrerequisites, type UHPrerequisites } from './uhProgress'
 import { isTeacherEmail } from './config/teacherAccess'
 import { syncStudentProgress, type StudentProgressUpdate } from './studentProgress'
 import TeacherPanelPage from './TeacherPanelPage'
@@ -137,6 +138,9 @@ const futureModules = [
   },
 ]
 
+const module2LockedMessage = 'Selesaikan seluruh bacaan pada Modul 1 terlebih dahulu untuk membuka Modul 2.'
+const module3LockedMessage = 'Selesaikan seluruh bacaan dan raih nilai latihan minimal 85% pada Modul 2 untuk membuka Modul 3.'
+
 const pretestQuestions = [
   {
     id: 'pretest-01',
@@ -218,6 +222,7 @@ function App() {
   const [module2Progress, setModule2Progress] = useState<Module2Progress>(emptyModule2Progress)
   const [module2ProgressError, setModule2ProgressError] = useState('')
   const [studentProgressSyncError, setStudentProgressSyncError] = useState('')
+  const [navigationMessage, setNavigationMessage] = useState('')
   const [progressLoadedUid, setProgressLoadedUid] = useState<string | null>(null)
   const [uhPrerequisites, setUHPrerequisites] = useState<UHPrerequisites>(emptyUHPrerequisites)
   const [uhProgressError, setUHProgressError] = useState('')
@@ -243,14 +248,28 @@ function App() {
   }, [authUser])
 
   function navigateMainNav(event: ReactMouseEvent<HTMLElement>) {
-    if (currentPage !== 'teacher' || !(event.target instanceof Element)) return
+    if (!(event.target instanceof Element)) return
     const link = event.target.closest('a')
     if (!link || !event.currentTarget.contains(link) || link.origin !== window.location.origin || !link.hash) return
 
+    const destination = getPageType('/', link.hash)
+    if (destination === 'module2' && !module2Unlocked) {
+      event.preventDefault()
+      setNavigationMessage(module2LockedMessage)
+      return
+    }
+    if (destination === 'module3' && !module3Unlocked) {
+      event.preventDefault()
+      setNavigationMessage(module3LockedMessage)
+      return
+    }
+
     event.preventDefault()
-    window.history.pushState(null, '', `/${link.hash}`)
+    const pathname = window.location.pathname === '/panel-guru' ? '/' : window.location.pathname
+    window.history.pushState(null, '', `${pathname}${link.hash}`)
     setCurrentSlideIndex(getSlideIndex(link.hash))
-    setCurrentPage(getPageType('/', link.hash))
+    setCurrentPage(getPageType(pathname, link.hash))
+    setNavigationMessage('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -275,21 +294,37 @@ function App() {
       setModule2Progress(storedProgress.progress)
       setModule2ProgressError(storedProgress.error ?? '')
       const storedUHProgress = readUHPrerequisites(authUser.uid)
-      setUHPrerequisites({
+      const savedModule3 = readModule3Progress(authUser.uid)
+      const module1Complete = storedUHProgress.value.visitedSlides.length >= MODULE1_SLIDE_COUNT
+      const module2Complete = isModule2Passed(storedProgress.progress)
+      const module3Complete = savedModule3.complete
+      const nextPrerequisites = {
         ...storedUHProgress.value,
-        module2Complete: storedProgress.progress.isModul2Lulus,
+        module1Complete,
+        module2Complete,
+        module3Complete,
+        module3ReadComplete: savedModule3.readConfirmed,
+        module3Score: savedModule3.score,
+      }
+      setUHPrerequisites(nextPrerequisites)
+      setUHProgressError(saveUHPrerequisites(authUser.uid, nextPrerequisites) ?? storedUHProgress.error ?? '')
+      pushStudentProgress({
+        module1Complete,
+        module2Score: storedProgress.progress.skorLatihan,
+        module2Passed: module2Complete,
+        module3Score: savedModule3.score,
+        module3Passed: module3Complete,
       })
-      setUHProgressError(storedUHProgress.error ?? '')
       setProgressLoadedUid(authUser.uid)
     }, 0)
     return () => window.clearTimeout(timeoutId)
-  }, [authUser])
+  }, [authUser, pushStudentProgress])
 
   useEffect(() => {
     if (!authUser || progressLoadedUid !== authUser.uid || currentSlideIndex < 0 || uhPrerequisites.visitedSlides.includes(currentSlideIndex)) return
     const timeoutId = window.setTimeout(() => {
       const visitedSlides = [...uhPrerequisites.visitedSlides, currentSlideIndex]
-      const complete = visitedSlides.length >= learningSections.reduce((count, section) => count + section.points.length, 0)
+      const complete = visitedSlides.length >= MODULE1_SLIDE_COUNT
       const next = {
         ...uhPrerequisites,
         visitedSlides,
@@ -305,15 +340,10 @@ function App() {
   }, [authUser, currentSlideIndex, uhPrerequisites, progressLoadedUid, pushStudentProgress])
 
   useEffect(() => {
-    if (authUser && progressLoadedUid === authUser.uid && currentPage === 'module3' && !module2Progress.isModul2Lulus) {
-      window.location.hash = '#modul-2'
-    }
-  }, [authUser, currentPage, module2Progress.isModul2Lulus, progressLoadedUid])
-
-  useEffect(() => {
     function syncPageWithHash() {
       setCurrentSlideIndex(getSlideIndex(window.location.hash))
       setCurrentPage(getPageType(window.location.pathname, window.location.hash))
+      setNavigationMessage('')
       window.scrollTo({ top: 0, behavior: 'smooth' })
     }
 
@@ -333,61 +363,52 @@ function App() {
     })),
   )
   const currentSlide = currentSlideIndex >= 0 ? slides[currentSlideIndex] : null
-  const currentSection = currentSlide?.section ?? null
-  const uhAccessAllowed =
-    uhPrerequisites.devMode ||
-    (uhPrerequisites.module1Complete && uhPrerequisites.module2Complete && uhPrerequisites.module3Complete)
+  const module2Unlocked = uhPrerequisites.module1Complete
+  const module2Passed = isModule2Passed(module2Progress)
+  const module3Unlocked = module2Unlocked && module2Passed
+  const module3Passed = uhPrerequisites.module3Score !== null
+    && uhPrerequisites.module3Score >= 85
+  const uhAccessAllowed = module2Unlocked
+    && module2Passed
+    && uhPrerequisites.module3Complete
+    && uhPrerequisites.module3ReadComplete
+    && module3Passed
 
   function handleModule2ProgressChange(progress: Module2Progress) {
-    setModule2Progress(progress)
-    const nextPrerequisites = { ...uhPrerequisites, module2Complete: progress.isModul2Lulus }
+    const nextProgress = { ...progress, isModul2Lulus: isModule2Passed(progress) }
+    setModule2Progress(nextProgress)
+    const nextPrerequisites = { ...uhPrerequisites, module2Complete: nextProgress.isModul2Lulus }
     setUHPrerequisites(nextPrerequisites)
     if (authUser) {
-      setModule2ProgressError(saveModule2Progress(authUser.uid, progress) ?? '')
+      setModule2ProgressError(saveModule2Progress(authUser.uid, nextProgress) ?? '')
       setUHProgressError(saveUHPrerequisites(authUser.uid, nextPrerequisites) ?? '')
     }
     pushStudentProgress({
-      module2Score: progress.skorLatihan,
-      module2Passed: progress.isModul2Lulus,
+      module2Score: nextProgress.skorLatihan,
+      module2Passed: nextProgress.isModul2Lulus,
     })
   }
 
-  function updateUHPrerequisites(next: UHPrerequisites) {
-    setUHPrerequisites(next)
-    if (authUser) setUHProgressError(saveUHPrerequisites(authUser.uid, next) ?? '')
-  }
-
-  const updateModule3Progress = useCallback((progress: { score: number | null; complete: boolean }) => {
-    const syncKey = `${authUser?.uid ?? ''}:${progress.score ?? 'none'}:${progress.complete}`
+  const updateModule3Progress = useCallback((progress: { score: number | null; readConfirmed: boolean; complete: boolean }) => {
+    const passed = progress.score !== null && progress.score >= 85
+    const complete = progress.readConfirmed && passed && progress.complete
+    const syncKey = `${authUser?.uid ?? ''}:${progress.score ?? 'none'}:${progress.readConfirmed}:${complete}`
     if (lastModule3SyncRef.current === syncKey) return
     lastModule3SyncRef.current = syncKey
 
-    if (uhPrerequisites.module3Complete !== progress.complete) {
-      const next = { ...uhPrerequisites, module3Complete: progress.complete }
-      setUHPrerequisites(next)
-      if (authUser) setUHProgressError(saveUHPrerequisites(authUser.uid, next) ?? '')
+    const next = {
+      ...uhPrerequisites,
+      module3Complete: complete,
+      module3ReadComplete: progress.readConfirmed,
+      module3Score: progress.score,
     }
+    setUHPrerequisites(next)
+    if (authUser) setUHProgressError(saveUHPrerequisites(authUser.uid, next) ?? '')
     pushStudentProgress({
       module3Score: progress.score,
-      module3Passed: progress.complete,
+      module3Passed: complete,
     })
   }, [authUser, pushStudentProgress, uhPrerequisites])
-
-  function updateModule1Prerequisite(complete: boolean) {
-    if (uhPrerequisites.module1Complete === complete) return
-    updateUHPrerequisites({ ...uhPrerequisites, module1Complete: complete })
-    pushStudentProgress({ module1Complete: complete })
-  }
-
-  function enableUHDevMode() {
-    updateUHPrerequisites({
-      ...uhPrerequisites,
-      module1Complete: true,
-      module2Complete: true,
-      module3Complete: true,
-      devMode: true,
-    })
-  }
 
   async function handleSignOut() {
     if (!firebaseAuth) {
@@ -454,30 +475,34 @@ function App() {
   return (
     <div className="app-shell" id="beranda">
       <header className="topbar">
-        <a className="brand" href="#beranda" aria-label="EquiLab 11, beranda">
+        <a className="brand" href={currentPage === 'teacher' ? '/#beranda' : '#beranda'} aria-label="EquiLab 11, beranda">
           <span className="brand-mark" aria-hidden="true">⇌</span>
           <span className="brand-name">EquiLab <b>11</b></span>
         </a>
         <nav className="main-nav" aria-label="Navigasi utama" onClick={navigateMainNav}>
           <a className={`nav-link${!currentSlide && currentPage === 'home' ? ' active' : ''}`} href="#beranda">Beranda</a>
           <a className={`nav-link${currentPage === 'pretest' ? ' active' : ''}`} href="#pretest">Pretest</a>
-          {currentSection ? (
-            <span className="nav-link current-nav-label">Modul 1 · Bagian {currentSection.number}</span>
-          ) : (
-            <>
-              <a className={`nav-link${currentPage === 'module1' || currentPage === 'sections' ? ' active' : ''}`} href="#modul-1">Modul 1</a>
-              <a className="nav-link" href="#rencana-belajar">Rencana belajar</a>
-            </>
-          )}
-          <a className={`nav-link${currentPage === 'uh' ? ' active' : ''}${uhAccessAllowed ? '' : ' nav-link-locked'}`} href="#uh" aria-label={uhAccessAllowed ? 'Ulangan Harian' : 'Ulangan Harian, terkunci'} title={uhAccessAllowed ? 'Ulangan Harian' : 'Selesaikan Modul 1, 2, dan 3 untuk membuka UH'}>
+          <a className={`nav-link${currentPage === 'roadmap' ? ' active' : ''}`} href="#rencana-belajar">Rencana Belajar</a>
+          <a className={`nav-link${currentPage === 'module1' || currentPage === 'sections' || currentSlide ? ' active' : ''}`} href="#modul-1">Modul 1</a>
+          <a
+            className={`nav-link${currentPage === 'module2' ? ' active' : ''}${module2Unlocked ? '' : ' nav-link-locked'}`}
+            href="#modul-2"
+            aria-disabled={!module2Unlocked}
+            title={module2Unlocked ? 'Modul 2' : module2LockedMessage}
+          >
+            Modul 2{module2Unlocked ? '' : ' 🔒'}
+          </a>
+          <a
+            className={`nav-link${currentPage === 'module3' ? ' active' : ''}${module3Unlocked ? '' : ' nav-link-locked'}`}
+            href="#modul-3"
+            aria-disabled={!module3Unlocked}
+            title={module3Unlocked ? 'Modul 3' : module3LockedMessage}
+          >
+            Modul 3{module3Unlocked ? '' : ' 🔒'}
+          </a>
+          <a className={`nav-link${currentPage === 'uh' ? ' active' : ''}${uhAccessAllowed ? '' : ' nav-link-locked'}`} href="#uh" aria-label={uhAccessAllowed ? 'Ulangan Harian' : 'Ulangan Harian, terkunci'} title={uhAccessAllowed ? 'Ulangan Harian' : 'Selesaikan seluruh bacaan Modul 1–3 dan raih minimal 85% pada latihan Modul 2 dan 3'}>
             UH{uhAccessAllowed ? '' : ' 🔒'}
           </a>
-          <a className={`nav-link${currentPage === 'module2' ? ' active' : ''}`} href="#modul-2">Modul 2</a>
-          {module2Progress.isModul2Lulus ? (
-            <a className={`nav-link${currentPage === 'module3' ? ' active' : ''}`} href="#modul-3">Modul 3</a>
-          ) : (
-            <a className="nav-link nav-link-locked" href="#modul-2" aria-disabled="true" title="Selesaikan syarat Modul 2 untuk membuka Modul 3">Modul 3 🔒</a>
-          )}
           {isTeacher && (
             <a className={`nav-link${currentPage === 'teacher' ? ' active' : ''}`} href="/panel-guru">Panel Guru</a>
           )}
@@ -492,6 +517,7 @@ function App() {
       {logoutError && <p className="auth-message auth-message-error auth-session-error" role="alert">{logoutError}</p>}
       {uhProgressError && <p className="auth-message auth-message-error" role="alert">{uhProgressError}</p>}
       {studentProgressSyncError && <p className="auth-message auth-message-error" role="alert">{studentProgressSyncError}</p>}
+      {navigationMessage && <p className="auth-message auth-message-error" role="alert">{navigationMessage}</p>}
 
       {currentSlide ? (
         <main className="lesson-page" aria-labelledby="lesson-title">
@@ -544,24 +570,40 @@ function App() {
           </nav>
         </main>
       ) : currentPage === 'module1' ? (
-        <Module1Page onComplete={updateModule1Prerequisite} />
+        <Module1Page />
       ) : currentPage === 'module2' ? (
-        <Module2Page progress={module2Progress} progressError={module2ProgressError} onProgressChange={handleModule2ProgressChange} />
+        module2Unlocked ? (
+          <Module2Page progress={module2Progress} progressError={module2ProgressError} onProgressChange={handleModule2ProgressChange} />
+        ) : (
+          <main className="module-access-locked" role="alert">
+            <span aria-hidden="true">🔒</span><h1>Modul 2 terkunci</h1><p>{module2LockedMessage}</p>
+            <a className="button button-primary" href="#modul-1">Buka Modul 1</a>
+          </main>
+        )
       ) : currentPage === 'uh' ? (
         <UHPage
           uid={authUser.uid}
           email={authUser.email ?? ''}
           accessAllowed={uhAccessAllowed}
           prerequisites={{
-            module1: uhPrerequisites.module1Complete || uhPrerequisites.devMode,
-            module2: uhPrerequisites.module2Complete || uhPrerequisites.devMode,
-            module3: uhPrerequisites.module3Complete || uhPrerequisites.devMode,
+            module1: uhPrerequisites.module1Complete,
+            module2Reading: module2Progress.isBacaanSelesai,
+            module2Passed,
+            module2Score: module2Progress.skorLatihan,
+            module3Reading: uhPrerequisites.module3ReadComplete,
+            module3Passed,
+            module3Score: uhPrerequisites.module3Score,
           }}
-          devMode={uhPrerequisites.devMode}
-          onEnableDevMode={enableUHDevMode}
         />
       ) : currentPage === 'module3' ? (
-        <Module3Page userId={authUser.uid} onProgressChange={updateModule3Progress} />
+        module3Unlocked ? (
+          <Module3Page userId={authUser.uid} onProgressChange={updateModule3Progress} />
+        ) : (
+          <main className="module-access-locked" role="alert">
+            <span aria-hidden="true">🔒</span><h1>Modul 3 terkunci</h1><p>{module3LockedMessage}</p>
+            <a className="button button-primary" href="#modul-2">Buka Modul 2</a>
+          </main>
+        )
       ) : currentPage === 'teacher' ? (
         <TeacherPanelPage />
       ) : currentPage === 'sections' ? (
@@ -594,19 +636,29 @@ function App() {
           </div>
           <div className="roadmap-grid">
             {futureModules.map((module) => {
-              const isModule3Unlocked = module.number === '03' && module2Progress.isModul2Lulus
-              const href = module.number === '03' && !isModule3Unlocked ? undefined : module.href
+              const isModule2Locked = module.number === '02' && !module2Unlocked
+              const isModule3Locked = module.number === '03' && !module3Unlocked
+              const isLocked = isModule2Locked || isModule3Locked
+              const lockMessage = isModule2Locked ? module2LockedMessage : module3LockedMessage
+              const href = isLocked ? undefined : module.href
               return href ? (
                 <a className="roadmap-card roadmap-card-link" href={href} key={module.number}>
                   <div className="roadmap-card-top"><span className="roadmap-number">{module.number}</span><span className="availability available"><i aria-hidden="true" /> SIAP DIPELAJARI</span></div>
                   <h2>{module.title}</h2>
                   <p>{module.detail}</p>
                 </a>
-              ) : (
-                <article className={`roadmap-card${module.number === '03' ? ' roadmap-card-locked' : ''}`} key={module.number} aria-label={`${module.title}, ${module.number === '03' ? 'terkunci' : 'belum tersedia'}`}>
-                  <div className="roadmap-card-top"><span className="roadmap-number">{module.number}</span><span className="availability unavailable">{module.number === '03' ? 'TERKUNCI 🔒' : 'BELUM TERSEDIA'}</span></div>
+              ) : isLocked ? (
+                <article className="roadmap-card roadmap-card-locked" key={module.number}>
+                  <div className="roadmap-card-top"><span className="roadmap-number">{module.number}</span><span className="availability unavailable">TERKUNCI 🔒</span></div>
                   <h2>{module.title}</h2>
-                  <p>{module.number === '03' ? 'Selesaikan bacaan Modul 2 dan raih skor latihan minimal 85% untuk membuka modul ini.' : module.detail}</p>
+                  <p>{lockMessage}</p>
+                  <button className="roadmap-locked-action" type="button" onClick={() => setNavigationMessage(lockMessage)}>Lihat syarat</button>
+                </article>
+              ) : (
+                <article className="roadmap-card" key={module.number} aria-label={`${module.title}, belum tersedia`}>
+                  <div className="roadmap-card-top"><span className="roadmap-number">{module.number}</span><span className="availability unavailable">BELUM TERSEDIA</span></div>
+                  <h2>{module.title}</h2>
+                  <p>{module.detail}</p>
                 </article>
               )
             })}
@@ -831,39 +883,45 @@ function App() {
             </div>
           </article>
 
-          <article className="module-card module2-home-card">
-            <div className="module-number" aria-hidden="true">02</div>
+          <article className={`module-card module2-home-card${module2Unlocked ? '' : ' is-locked'}`}>
+            <div className="module-number" aria-hidden="true">02{module2Unlocked ? '' : ' 🔒'}</div>
             <div className="module-content">
               <div className="module-meta"><span>MODUL 2</span><span className="meta-separator">·</span><span>TETAPAN KESETIMBANGAN</span></div>
               <h3>Tetapan Kesetimbangan (Kc dan Kp)</h3>
               <p>
                 Menuliskan dan menghitung Kc dan Kp, menghubungkan Kc dan Kp, serta menafsirkan nilai K.
               </p>
-              <a className="button button-module" href="#modul-2">Mulai Belajar <span aria-hidden="true">→</span></a>
+              {module2Unlocked ? (
+                <a className="button button-module" href="#modul-2">Mulai Belajar <span aria-hidden="true">→</span></a>
+              ) : (
+                <button className="button button-module home-module-locked" type="button" onClick={() => setNavigationMessage(module2LockedMessage)} title={module2LockedMessage}>
+                  🔒 Modul 2 terkunci
+                </button>
+              )}
             </div>
             <div className="module-equation" aria-label="Kp sama dengan Kc dikali RT pangkat delta n">
               <span>Kp = Kc (RT)<sup>Δn</sup></span>
-              <small>TETAPAN KESETIMBANGAN</small>
+              <small>{module2Unlocked ? 'TETAPAN KESETIMBANGAN' : 'SELESAIKAN MODUL 1'}</small>
             </div>
           </article>
 
-          <article className={`module-card module3-home-card${module2Progress.isModul2Lulus ? '' : ' is-locked'}`}>
-            <div className="module-number" aria-hidden="true">03</div>
+          <article className={`module-card module3-home-card${module3Unlocked ? '' : ' is-locked'}`}>
+            <div className="module-number" aria-hidden="true">03{module3Unlocked ? '' : ' 🔒'}</div>
             <div className="module-content">
               <div className="module-meta"><span>MODUL 3</span><span className="meta-separator">·</span><span>PERGESERAN KESETIMBANGAN</span></div>
               <h3>Pergeseran Kesetimbangan</h3>
               <p>Pelajari asas Le Chatelier melalui bacaan, simulasi interaktif, dan kegiatan LKPD.</p>
-              {module2Progress.isModul2Lulus ? (
+              {module3Unlocked ? (
                 <a className="button button-module" href="#modul-3">Mulai Belajar <span aria-hidden="true">→</span></a>
               ) : (
-                <button className="button button-module home-module-locked" type="button" disabled title="Selesaikan bacaan Modul 2 dan raih nilai minimal 85%">
-                  <span aria-hidden="true">🔒</span> Terkunci — selesaikan Modul 2
+                <button className="button button-module home-module-locked" type="button" onClick={() => setNavigationMessage(module3LockedMessage)} title={module3LockedMessage}>
+                  <span aria-hidden="true">🔒</span> Modul 3 terkunci
                 </button>
               )}
             </div>
             <div className="module-equation" aria-label="Modul 3 terkunci hingga syarat Modul 2 terpenuhi">
-              <span>{module2Progress.isModul2Lulus ? 'N₂ + 3H₂ ⇌ 2NH₃' : '🔒 Modul 2'}</span>
-              <small>{module2Progress.isModul2Lulus ? 'SIAP DIPELAJARI' : 'MINIMAL SKOR 85%'}</small>
+              <span>{module3Unlocked ? 'N₂ + 3H₂ ⇌ 2NH₃' : '🔒 Modul 3'}</span>
+              <small>{module3Unlocked ? 'SIAP DIPELAJARI' : 'SELESAIKAN MODUL 2 ≥85%'}</small>
             </div>
           </article>
 

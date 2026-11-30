@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  module3StorageKey,
+  readModule3Progress,
+  saveModule3Flag,
+  saveModule3Score,
+  type Module3ProgressUpdate,
+} from './module3Progress'
 
-export type Module3ProgressUpdate = { score: number | null; complete: boolean }
 type Props = { userId: string; onProgressChange: (progress: Module3ProgressUpdate) => void }
 type AnswerItem = {
   id: string
@@ -8,49 +14,6 @@ type AnswerItem = {
   options: string[]
   answer: string
   explanation: string
-}
-
-function getSavedModule3Flag(key: string) {
-  try {
-    return window.localStorage.getItem(key) === 'true'
-  } catch (error) {
-    console.error('Tidak dapat membaca progres Modul 3:', error)
-    return false
-  }
-}
-
-function module3StorageKey(userId: string, key: string) {
-  return `equilab:module3:${encodeURIComponent(userId)}:${key}`
-}
-
-function saveModule3Flag(key: string, value: boolean) {
-  try {
-    window.localStorage.setItem(key, String(value))
-  } catch (error) {
-    console.error('Tidak dapat menyimpan progres Modul 3:', error)
-  }
-}
-
-function getSavedModule3Score(userId: string) {
-  try {
-    const saved = window.localStorage.getItem(module3StorageKey(userId, 'practice-score'))
-    if (saved === null) return null
-    const score = Number(saved)
-    return Number.isFinite(score) && score >= 0 && score <= 100 ? score : null
-  } catch (error) {
-    console.error('Tidak dapat membaca skor Modul 3:', error)
-    return null
-  }
-}
-
-function saveModule3Score(userId: string, score: number | null) {
-  try {
-    const key = module3StorageKey(userId, 'practice-score')
-    if (score === null) window.localStorage.removeItem(key)
-    else window.localStorage.setItem(key, String(score))
-  } catch (error) {
-    console.error('Tidak dapat menyimpan skor Modul 3:', error)
-  }
 }
 
 const assessment: AnswerItem[] = [
@@ -279,12 +242,11 @@ function PracticeTab({ userId, onPassed, onScoreChange }: { userId: string; onPa
   const setAnswer = (id:string,value:string) => setAnswers((prev)=>({...prev,[id]:value}))
   function checkAnswers() {
     setChecked(true)
-    saveModule3Flag(module3StorageKey(userId, 'practice-passed'), score>=85)
     saveModule3Score(userId, score)
     onScoreChange(score)
     onPassed(score>=85)
   }
-  function restart() { setAnswers({}); setChecked(false); saveModule3Flag(module3StorageKey(userId, 'practice-passed'), false); saveModule3Score(userId, null); onScoreChange(null); onPassed(false) }
+  function restart() { setAnswers({}); setChecked(false); saveModule3Score(userId, null); onScoreChange(null); onPassed(false) }
   const group = (title:string, ids:string[]) => <section className="module3-activity"><h3>{title}</h3>{assessment.filter((item)=>ids.includes(item.id)).map((item)=><AnswerCard key={item.id} item={item} value={answers[item.id]??''} checked={checked} onChange={(value)=>setAnswer(item.id,value)}/>)}</section>
   return <div className="module3-sections module3-practice-content">
     <section className="module2-section"><SectionTitle number="01" title="Kegiatan 1: Stimulus Pembelajaran Kontekstual (Oksihemoglobin dalam Darah)"/><p className="module2-paragraph">Di paru-paru, kadar oksigen relatif tinggi sehingga hemoglobin mengikat oksigen dan membentuk oksihemoglobin (HbO₂):</p><Formula>Hb(aq) + O<sub>2</sub>(aq) ⇌ HbO<sub>2</sub>(aq)</Formula><p className="module2-paragraph">Sebaliknya, ketika darah mencapai jaringan tubuh, oksigen dilepaskan. Apabila kadar oksigen di sekitar hemoglobin menurun, kesetimbangan reaksi dapat bergeser ke arah pelepasan oksigen.</p>{group('Pertanyaan',[ 'k1a','k1b'])}</section>
@@ -293,17 +255,17 @@ function PracticeTab({ userId, onPassed, onScoreChange }: { userId: string; onPa
     <section className="module2-section"><SectionTitle number="04" title="Kegiatan 4: Perubahan Volume dan Tekanan pada Kesetimbangan"/><a className="module3-video button button-module2-reset" href="https://youtube.com/watch?v=LLAUPKWfYIQ" target="_blank" rel="noreferrer">▶ Video referensi Kegiatan 4 ↗</a><Formula>N<sub>2</sub>(g) + 3H<sub>2</sub>(g) ⇌ 2NH<sub>3</sub>(g)</Formula><div className="module3-table-wrap"><table className="module3-table"><thead><tr><th>Perlakuan</th><th>Koefisien gas / arah</th></tr></thead><tbody>{[['Setimbang (1,0 L)','k4t1'],['Dimampatkan (0,3 L)','k4t2'],['Diperbesar (1,3 L)','k4t3']].map(([label,id])=><tr key={id}><td>{label}</td><td>{assessment.filter(x=>x.id===id).map(item=><AnswerCard key={item.id} item={item} value={answers[item.id]??''} checked={checked} onChange={(value)=>setAnswer(item.id,value)}/>)}</td></tr>)}</tbody></table></div>{group('Pertanyaan Analisis',['k4a1','k4a2','k4a3','k4a4'])}{group('Lengkapi bagian yang rumpang',['k4b1','k4b2','k4b3','k4b4'])}</section>
     <section className="module2-section"><SectionTitle number="05" title="Kegiatan 5: Pengaruh Katalis pada Reaksi Setimbang"/><Formula>N<sub>2</sub>(g) + 3H<sub>2</sub>(g) ⇌ 2NH<sub>3</sub>(g)</Formula><div className="module3-table-wrap"><table className="module3-table"><thead><tr><th>Perlakuan sistem</th><th>Kecepatan, jumlah NH₃ setimbang, arah</th></tr></thead><tbody>{[['Tanpa katalis','k5t1'],['Dengan katalis Fe','k5t2']].map(([label,id])=><tr key={id}><td>{label}</td><td>{assessment.filter(x=>x.id===id).map(item=><AnswerCard key={item.id} item={item} value={answers[item.id]??''} checked={checked} onChange={(value)=>setAnswer(item.id,value)}/>)}</td></tr>)}</tbody></table></div>{group('Pertanyaan Analisis',['k5a1','k5a2','k5a3'])}{group('Kesimpulan Pengaruh Katalis · Lengkapi bagian rumpang',['k5b1','k5b2'])}<div className="module3-activity"><h3>Latihan Soal Mandiri (Tekanan/Volume &amp; Katalis)</h3><p><b>Soal 1.</b> Untuk 2SO₂(g) + O₂(g) ⇌ 2SO₃(g), volume diperkecil menjadi setengah: hitung koefisien gas kiri/kanan, tentukan arah pergeseran, dan jumlah SO₃ yang terbentuk.</p><p><b>Soal 2.</b> Pada CH₄(g) + 2O₂(g) ⇌ CO₂(g) + 2H₂O(g), siswa menambahkan katalis Pt pada suhu konstan: tentukan pergeseran dan pengaruh pada Kc.</p>{group('Jawaban latihan mandiri',['k5m1','k5m2','k5m3','k5m4','k5m5'])}</div></section>
     <section className="module2-section"><SectionTitle number="06" title="Kegiatan 6: Refleksi & Kesimpulan Pembelajaran"/><p className="module2-paragraph">Tuliskan 1 hal baru yang paling Anda pahami dan 1 hal yang menurut Anda paling menantang dari materi hari ini:</p><label className="module3-reflection">Hal yang sudah saya pahami dengan baik<textarea value={reflection.understood} onChange={(event)=>setReflection((r)=>({...r,understood:event.target.value}))} rows={3}/></label><label className="module3-reflection">Hal yang masih perlu saya latih lebih lanjut<textarea value={reflection.challenge} onChange={(event)=>setReflection((r)=>({...r,challenge:event.target.value}))} rows={3}/></label></section>
-    <section className="module3-score-area"><button type="button" className="button button-primary" onClick={checkAnswers}>Periksa Jawaban &amp; Pembahasan</button>{checked&&<div className={`module3-score ${score>=85?'passed':''}`} role="status"><b>Skor otomatis: {score}% ({assessment.filter(item=>answers[item.id]===item.answer).length}/{assessment.length})</b><p>{score>=85?'Lulus latihan. Syarat nilai Modul 3 terpenuhi.':'Belum mencapai 85%. Perbaiki jawaban yang salah lalu periksa kembali.'} Pembahasan lengkap setiap butir ditampilkan di bawah jawaban.</p>{score>=85&&<p>Untuk menuntaskan Modul 3, pastikan juga sudah menekan tombol konfirmasi setelah membaca seluruh materi.</p>}</div>}{checked&&<><button type="button" className="button-module2-reset" onClick={()=>{setChecked(false);saveModule3Flag(module3StorageKey(userId, 'practice-passed'),false);saveModule3Score(userId,null);onScoreChange(null);onPassed(false)}}>Perbaiki jawaban</button><button type="button" className="button-module2-reset" onClick={restart}>Ulangi latihan</button></>}</section>
+    <section className="module3-score-area"><button type="button" className="button button-primary" onClick={checkAnswers}>Periksa Jawaban &amp; Pembahasan</button>{checked&&<div className={`module3-score ${score>=85?'passed':''}`} role="status"><b>Skor otomatis: {score}% ({assessment.filter(item=>answers[item.id]===item.answer).length}/{assessment.length})</b><p>{score>=85?'Lulus latihan. Syarat nilai Modul 3 terpenuhi.':'Belum mencapai 85%. Perbaiki jawaban yang salah lalu periksa kembali.'} Pembahasan lengkap setiap butir ditampilkan di bawah jawaban.</p>{score>=85&&<p>Untuk menuntaskan Modul 3, pastikan juga sudah menekan tombol konfirmasi setelah membaca seluruh materi.</p>}</div>}{checked&&<><button type="button" className="button-module2-reset" onClick={()=>{setChecked(false);saveModule3Score(userId,null);onScoreChange(null);onPassed(false)}}>Perbaiki jawaban</button><button type="button" className="button-module2-reset" onClick={restart}>Ulangi latihan</button></>}</section>
   </div>
 }
 
 function Module3Page({ userId, onProgressChange }: Props) {
   const [activeTab, setActiveTab] = useState<'reading'|'simulation'|'practice'>('reading')
-  const [readConfirmed, setReadConfirmed] = useState(() => getSavedModule3Flag(module3StorageKey(userId, 'read-confirmed')))
-  const [practicePassed, setPracticePassed] = useState(() => getSavedModule3Flag(module3StorageKey(userId, 'practice-passed')))
-  const [practiceScore, setPracticeScore] = useState<number | null>(() => getSavedModule3Score(userId))
+  const [readConfirmed, setReadConfirmed] = useState(() => readModule3Progress(userId).readConfirmed)
+  const [practicePassed, setPracticePassed] = useState(() => readModule3Progress(userId).passed)
+  const [practiceScore, setPracticeScore] = useState<number | null>(() => readModule3Progress(userId).score)
   const complete = readConfirmed && practicePassed
-  useEffect(()=>onProgressChange({ score: practiceScore, complete }),[complete, onProgressChange, practiceScore])
+  useEffect(()=>onProgressChange({ score: practiceScore, readConfirmed, complete }),[complete, onProgressChange, practiceScore, readConfirmed])
   return <main className="module2-page module3-page">
     <div className="page-heading module2-heading"><a className="back-link" href="#beranda"><span aria-hidden="true">←</span> Beranda</a><div className="section-kicker">MODUL 3 <span className="kicker-line"/></div><h1>Pergeseran <span>Kesetimbangan</span></h1><p>Jelajahi respons kesetimbangan terhadap perubahan konsentrasi, suhu, tekanan, volume, dan katalis.</p></div>
     <div className="module3-overall-status" role="status"><b>{complete?'Modul 3 selesai ✓':'Prasyarat UH · Modul 3 belum selesai'}</b><span>Bacaan: {readConfirmed?'selesai':'belum selesai'} · Latihan: {practicePassed?'minimal 85% ✓':'minimal 85% diperlukan'}</span></div>

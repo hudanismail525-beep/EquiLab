@@ -2,15 +2,19 @@ export type UHPrerequisites = {
   module1Complete: boolean
   module2Complete: boolean
   module3Complete: boolean
-  devMode: boolean
+  module3ReadComplete: boolean
+  module3Score: number | null
   visitedSlides: number[]
 }
+
+export const MODULE1_SLIDE_COUNT = 8
 
 export const emptyUHPrerequisites: UHPrerequisites = {
   module1Complete: false,
   module2Complete: false,
   module3Complete: false,
-  devMode: false,
+  module3ReadComplete: false,
+  module3Score: null,
   visitedSlides: [],
 }
 
@@ -26,14 +30,28 @@ export function readUHPrerequisites(userId: string): { value: UHPrerequisites; e
     if (typeof saved !== 'object' || saved === null) throw new Error('Format progres UH tidak valid.')
     const data = saved as Record<string, unknown>
     const visitedSlides = Array.isArray(data.visitedSlides)
-      ? [...new Set(data.visitedSlides.filter((index): index is number => Number.isInteger(index) && index >= 0))]
+      ? [...new Set(data.visitedSlides.filter(
+        (index): index is number => Number.isInteger(index) && index >= 0 && index < MODULE1_SLIDE_COUNT,
+      ))]
       : []
+    const rawModule3Score = data.module3Score
+    const module3Score = typeof rawModule3Score === 'number'
+      && Number.isFinite(rawModule3Score)
+      && rawModule3Score >= 0
+      && rawModule3Score <= 100
+      ? rawModule3Score
+      : null
+    const module3ReadComplete = data.module3ReadComplete === true
     return {
       value: {
-        module1Complete: data.module1Complete === true,
+        module1Complete: data.module1Complete === true && visitedSlides.length >= MODULE1_SLIDE_COUNT,
         module2Complete: data.module2Complete === true,
-        module3Complete: data.module3Complete === true,
-        devMode: data.devMode === true,
+        module3Complete: data.module3Complete === true
+          && module3ReadComplete
+          && module3Score !== null
+          && module3Score >= 85,
+        module3ReadComplete,
+        module3Score,
         visitedSlides,
       },
       error: null,

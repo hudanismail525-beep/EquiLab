@@ -14,6 +14,12 @@ export const emptyModule2Progress: Module2Progress = {
   isModul2Lulus: false,
 }
 
+export function isModule2Passed(progress: Pick<Module2Progress, 'isBacaanSelesai' | 'skorLatihan'>) {
+  return progress.isBacaanSelesai
+    && progress.skorLatihan !== null
+    && progress.skorLatihan >= MODULE2_PASS_MARK
+}
+
 function storageKey(userId: string) {
   return `equilab:module2-progress:${encodeURIComponent(userId)}`
 }
@@ -44,7 +50,10 @@ export function readModule2Progress(userId: string): { progress: Module2Progress
       isBacaanSelesai: data.isBacaanSelesai === true,
       skorLatihan: validScore ? score : null,
       isLatihanLulus: validScore && score >= MODULE2_PASS_MARK,
-      isModul2Lulus: data.isBacaanSelesai === true && validScore && score >= MODULE2_PASS_MARK,
+      isModul2Lulus: isModule2Passed({
+        isBacaanSelesai: data.isBacaanSelesai === true,
+        skorLatihan: validScore ? score : null,
+      }),
     }
     return { progress, error: null }
   } catch (error) {

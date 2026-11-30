@@ -17,9 +17,15 @@ type UHPageProps = {
   uid: string
   email: string
   accessAllowed: boolean
-  prerequisites: { module1: boolean; module2: boolean; module3: boolean }
-  devMode: boolean
-  onEnableDevMode: () => void
+  prerequisites: {
+    module1: boolean
+    module2Reading: boolean
+    module2Passed: boolean
+    module2Score: number | null
+    module3Reading: boolean
+    module3Passed: boolean
+    module3Score: number | null
+  }
 }
 
 const durationMilliseconds = 60 * 60 * 1000
@@ -179,7 +185,7 @@ function makeRecord(attempt: ActiveUHAttempt, userId: string, email: string, sta
   }
 }
 
-function UHPage({ uid, email, accessAllowed, prerequisites, devMode, onEnableDevMode }: UHPageProps) {
+function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
   const [attempt, setAttempt] = useState<ActiveUHAttempt | null>(null)
   const [phase, setPhase] = useState<'rules' | 'exam' | 'submitted' | 'locked'>('rules')
   const [clock, setClock] = useState(0)
@@ -393,20 +399,20 @@ function UHPage({ uid, email, accessAllowed, prerequisites, devMode, onEnableDev
           <span className="uh-lock-icon" aria-hidden="true">🔒</span>
           <p className="uh-eyebrow">AKSES ULANGAN HARIAN</p>
           <h1 id="uh-lock-title">Ulangan Harian terkunci</h1>
-          <p>Selesaikan ketiga modul sebelum membuka ujian kesetimbangan kimia.</p>
+          <p>Selesaikan seluruh bacaan dan capai nilai latihan minimal 85% sesuai rincian syarat berikut untuk membuka ujian.</p>
           <ul className="uh-prerequisite-list">
             {[
-              ['Modul 1 — Fenomena reaksi kesetimbangan', prerequisites.module1],
-              ['Modul 2 — Tetapan kesetimbangan', prerequisites.module2],
-              ['Modul 3 — Kp dan derajat disosiasi', prerequisites.module3],
-            ].map(([label, complete]) => (
-              <li key={String(label)} className={complete ? 'is-complete' : ''}>
-                <span aria-hidden="true">{complete ? '✓' : '○'}</span><span>{label}</span><b>{complete ? 'Lulus' : 'Belum lulus'}</b>
+              { label: 'Modul 1 — seluruh bacaan dan 8 slide selesai', complete: prerequisites.module1 },
+              { label: 'Modul 2 — seluruh bahan bacaan selesai', complete: prerequisites.module2Reading },
+              { label: `Modul 2 — nilai latihan minimal 85% (skor ${prerequisites.module2Score ?? '—'}%)`, complete: prerequisites.module2Passed },
+              { label: 'Modul 3 — seluruh bahan bacaan selesai', complete: prerequisites.module3Reading },
+              { label: `Modul 3 — nilai latihan minimal 85% (skor ${prerequisites.module3Score ?? '—'}%)`, complete: prerequisites.module3Passed },
+            ].map(({ label, complete }) => (
+              <li key={label} className={complete ? 'is-complete' : ''}>
+                <span aria-hidden="true">{complete ? '✓' : '○'}</span><span>{label}</span><b>{complete ? 'Terpenuhi' : 'Belum terpenuhi'}</b>
               </li>
             ))}
           </ul>
-          {devMode && <p className="uh-dev-note">Dev Mode aktif di perangkat ini; seluruh prasyarat disimulasikan lulus.</p>}
-          <button className="uh-dev-button" type="button" onClick={onEnableDevMode}>[Dev Mode] Simulasi Lulus Modul 1-3</button>
           <a className="uh-back-link" href="#beranda">Kembali ke beranda</a>
         </section>
       </main>

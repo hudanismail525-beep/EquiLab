@@ -29,9 +29,6 @@
 .uh-prerequisite-list li.is-complete { border-color: #bbf7d0; color: #166534; background: #f0fdf4; }
 .uh-prerequisite-list li.is-complete > span:first-child { color: #16a34a; }
 .uh-prerequisite-list b { font-size: 11px; }
-.uh-dev-button { display: block; margin: 20px auto 0; padding: 7px 10px; border: 1px dashed #c4b5fd; border-radius: 7px; color: #6341a5; background: #faf8ff; cursor: pointer; font: inherit; font-size: 11px; font-weight: 700; }
-.uh-dev-button:hover { background: #f0eaff; }
-.uh-dev-note { color: #6341a5 !important; font-size: 12px !important; }
 .uh-finish-card { text-align: center; }
 .uh-finish-card.is-locked { border-color: #fecaca; }
 .uh-finish-icon { font-size: 36px; }
