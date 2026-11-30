@@ -349,9 +349,12 @@ function TeacherPanelPage() {
           <h1>Panel Guru</h1>
           <p>Pantau progres belajar, ujian, dan hasil koreksi siswa.</p>
         </div>
-        <button className="teacher-export-button" type="button" onClick={() => exportCsv(rows)}>
-          Unduh Rekap Nilai (.csv)
-        </button>
+        <div className="teacher-header-actions">
+          <a className="teacher-home-link" href="/#beranda">← Kembali ke Beranda</a>
+          <button className="teacher-export-button" type="button" onClick={() => exportCsv(rows)}>
+            Unduh Rekap Nilai (.csv)
+          </button>
+        </div>
       </header>
 
       <section className="teacher-stat-grid" aria-label="Ringkasan kelas">
