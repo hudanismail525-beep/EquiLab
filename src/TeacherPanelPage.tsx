@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { collection, doc, onSnapshot, updateDoc } from 'firebase/firestore'
+import { collection, deleteDoc, doc, getDocs, onSnapshot, updateDoc } from 'firebase/firestore'
 import { firebaseConfigError, firebaseDb } from './firebase.js'
 import { bankSoalUH, type PaketSoalUH } from './data/bankSoalUH'
 import { uhEssayRubric } from './data/uhEssayRubric'
-import type { UHStatus, ViolationRecord } from './uhAttempts'
+import { clearLocalEquilabProgress, resetUHAttempts, type UHStatus, type ViolationRecord } from './uhAttempts'
+import { useAuth } from './useAuth'
 import './teacher-panel.css'
 
 type StudentProgress = {
@@ -127,7 +128,7 @@ function statusLabel(status: TeacherAttempt['status'] | null) {
   if (status === 'submitted' || status === 'auto-submitted') return 'Selesai'
   if (status === 'locked') return 'Terkunci'
   if (status === 'reset') return 'Belum mulai'
-  return 'Belum mengikuti'
+  return 'Belum mengerjakan'
 }
 
 function formatTime(value: string) {
@@ -180,6 +181,7 @@ function exportCsv(rows: StudentRow[]) {
 
 function TeacherPanelPage() {
   const [students, setStudents] = useState<StudentProgress[]>([])
+  const [profiles, setProfiles] = useState<StudentProgress[]>([])
   const [attempts, setAttempts] = useState<TeacherAttempt[]>([])
   const [loading, setLoading] = useState(Boolean(firebaseDb))
   const [progressLoadError, setProgressLoadError] = useState(!firebaseDb ? firebaseConfigError ?? 'Firestore belum dikonfigurasi.' : '')
@@ -193,10 +195,19 @@ function TeacherPanelPage() {
   const [gradeDraft, setGradeDraft] = useState<{ attemptId: string; value: string } | null>(null)
   const [savingGrade, setSavingGrade] = useState(false)
   const [resettingAttemptId, setResettingAttemptId] = useState('')
+  const [resettingUserId, setResettingUserId] = useState('')
+  const [resettingAll, setResettingAll] = useState(false)
+  const [actionNotice, setActionNotice] = useState('')
+  const { user: currentUser } = useAuth()
 
   useEffect(() => {
     if (!firebaseDb) return
 
+    const unsubscribeProfiles = onSnapshot(
+      collection(firebaseDb, 'users'),
+      (snapshot) => setProfiles(snapshot.docs.map((item) => normalizeStudent(item.id, item.data()))),
+      (error) => setActionError(`Tidak dapat memuat profil akun: ${error.message}`),
+    )
     const unsubscribeStudents = onSnapshot(
       collection(firebaseDb, 'student_progress'),
       (snapshot) => {
@@ -212,7 +223,9 @@ function TeacherPanelPage() {
     const unsubscribeAttempts = onSnapshot(
       collection(firebaseDb, 'uh_attempts'),
       (snapshot) => {
-        setAttempts(snapshot.docs.map((item) => normalizeAttempt(item.id, item.data())))
+        setAttempts(snapshot.docs
+          .filter((item) => asRecord(item.data()).isReset !== true)
+          .map((item) => normalizeAttempt(item.id, item.data())))
         setLoading(false)
         setAttemptLoadError('')
       },
@@ -223,6 +236,7 @@ function TeacherPanelPage() {
     )
 
     return () => {
+      unsubscribeProfiles()
       unsubscribeStudents()
       unsubscribeAttempts()
     }
@@ -231,7 +245,7 @@ function TeacherPanelPage() {
 
   const rows = useMemo(() => {
     const byStudent = new Map<string, StudentRow>()
-    for (const student of students) {
+    for (const student of [...profiles, ...students]) {
       byStudent.set(studentKey(student.uid, student.email, student.id), { ...student, attempt: null })
     }
     for (const attempt of attempts) {
@@ -257,7 +271,7 @@ function TeacherPanelPage() {
     return [...byStudent.values()].sort((first, second) =>
       (first.name || first.email).localeCompare(second.name || second.email, 'id'),
     )
-  }, [attempts, students])
+  }, [attempts, profiles, students])
 
   const visibleRows = useMemo(() => {
     const needle = search.trim().toLowerCase()
@@ -324,6 +338,66 @@ function TeacherPanelPage() {
     }
   }
 
+  async function resetStudentData(student: StudentProgress) {
+    if (!firebaseDb || resettingUserId || resettingAll) return
+    const name = student.name || 'Siswa'
+    const email = student.email || 'email tidak tersedia'
+    if (!window.confirm(`Hapus seluruh progres dan nilai uji coba milik ${name} (${email})? Profil akunnya tidak akan dihapus.`)) return
+
+    setResettingUserId(student.uid)
+    setActionError('')
+    setActionNotice('')
+    try {
+      await Promise.all([
+        deleteDoc(doc(firebaseDb, 'hasil', student.uid)),
+        deleteDoc(doc(firebaseDb, 'student_progress', student.uid)),
+        resetUHAttempts(student.uid),
+      ])
+      if (currentUser?.uid === student.uid) clearLocalEquilabProgress(student.uid)
+      setActionNotice(`Data uji coba ${name} (${email}) berhasil direset.`)
+    } catch (error) {
+      setActionError(error instanceof Error ? `Data ${name} tidak dapat direset sepenuhnya: ${error.message}` : `Data ${name} tidak dapat direset sepenuhnya.`)
+    } finally {
+      setResettingUserId('')
+    }
+  }
+
+  async function resetAllStudentData() {
+    if (!firebaseDb || resettingUserId || resettingAll) return
+    const db = firebaseDb
+    if (!window.confirm('Anda akan menghapus seluruh progres dan nilai uji coba semua akun. Profil di koleksi users tetap dipertahankan. Lanjutkan?')) return
+    if (window.prompt('Ketik RESET untuk mengonfirmasi penghapusan seluruh data uji coba.') !== 'RESET') return
+
+    setResettingAll(true)
+    setActionError('')
+    setActionNotice('')
+    try {
+      const [resultSnapshot, progressSnapshot, attemptSnapshot] = await Promise.all([
+        getDocs(collection(db, 'hasil')),
+        getDocs(collection(db, 'student_progress')),
+        getDocs(collection(db, 'uh_attempts')),
+      ])
+      const userIds = new Set<string>([
+        ...resultSnapshot.docs.map((item) => item.id),
+        ...progressSnapshot.docs.map((item) => item.id),
+        ...attemptSnapshot.docs.map((item) => readString(asRecord(item.data()).uid)).filter(Boolean),
+      ])
+      await Promise.all([...userIds].map(async (uid) => {
+        await Promise.all([
+          deleteDoc(doc(db, 'hasil', uid)),
+          deleteDoc(doc(db, 'student_progress', uid)),
+          resetUHAttempts(uid),
+        ])
+      }))
+      clearLocalEquilabProgress()
+      setActionNotice('Seluruh data progres dan nilai uji coba berhasil direset. Profil akun tetap tersimpan.')
+    } catch (error) {
+      setActionError(error instanceof Error ? `Reset semua data tidak selesai: ${error.message}` : 'Reset semua data tidak selesai.')
+    } finally {
+      setResettingAll(false)
+    }
+  }
+
   async function saveGrade() {
     if (!firebaseDb || !selectedAttempt || !validEssayScore || calculatedFinalScore === null) return
     setSavingGrade(true)
@@ -351,6 +425,14 @@ function TeacherPanelPage() {
         </div>
         <div className="teacher-header-actions">
           <a className="teacher-home-link" href="/#beranda">← Kembali ke Beranda</a>
+          <button
+            className="teacher-reset-all-button"
+            type="button"
+            disabled={resettingAll || Boolean(resettingUserId) || !firebaseDb}
+            onClick={() => void resetAllStudentData()}
+          >
+            {resettingAll ? 'Mereset…' : 'Reset Semua Data Uji Coba'}
+          </button>
           <button className="teacher-export-button" type="button" onClick={() => exportCsv(rows)}>
             Unduh Rekap Nilai (.csv)
           </button>
@@ -366,6 +448,7 @@ function TeacherPanelPage() {
 
       {loadError && <p className="teacher-error" role="alert">{loadError}</p>}
       {actionError && <p className="teacher-error" role="alert">{actionError}</p>}
+      {actionNotice && <p className="teacher-success" role="status">{actionNotice}</p>}
       {loading && <p className="teacher-loading" role="status">Memuat data kelas dari Firestore…</p>}
 
       <div className="teacher-tabs" role="tablist" aria-label="Bagian Panel Guru">
@@ -396,6 +479,7 @@ function TeacherPanelPage() {
               <thead><tr>
                 <th>Nama / Email Siswa</th><th>Modul 1</th><th>Modul 2</th><th>Modul 3</th>
                 <th>Paket UH</th><th>Skor Objektif</th><th>Skor Uraian</th><th>Nilai Akhir</th><th>Status Ujian</th>
+                <th>Tindakan</th>
               </tr></thead>
               <tbody>
                 {visibleRows.map((row) => <tr key={row.id}>
@@ -408,8 +492,18 @@ function TeacherPanelPage() {
                   <td>{row.attempt?.essayScore === null || !row.attempt ? '—' : `${row.attempt.essayScore}%`}</td>
                   <td>{row.attempt?.finalScore === null || !row.attempt ? '—' : `${row.attempt.finalScore}%`}</td>
                   <td><span className={`teacher-status status-${row.attempt?.status ?? 'none'}`}>{statusLabel(row.attempt?.status ?? null)}</span></td>
+                  <td className="teacher-actions teacher-student-reset-cell">
+                    <button
+                      type="button"
+                      className="teacher-reset-button"
+                      disabled={resettingAll || Boolean(resettingUserId)}
+                      onClick={() => void resetStudentData(row)}
+                    >
+                      {resettingUserId === row.uid ? 'Mereset…' : 'Reset'}
+                    </button>
+                  </td>
                 </tr>)}
-                {!loading && visibleRows.length === 0 && <tr><td className="teacher-empty" colSpan={9}>Belum ada data siswa yang cocok dengan filter.</td></tr>}
+                {!loading && visibleRows.length === 0 && <tr><td className="teacher-empty" colSpan={10}>Belum ada data siswa yang cocok dengan filter.</td></tr>}
               </tbody>
             </table>
           </div>

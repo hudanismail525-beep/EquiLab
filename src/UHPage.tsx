@@ -3,6 +3,8 @@ import { bankSoalUH, type PaketSoalUH } from './data/bankSoalUH'
 import { uhEssayRubric } from './data/uhEssayRubric'
 import {
   readActiveAttempt,
+  clearActiveAttempt,
+  isUHAttemptReset,
   saveActiveAttempt,
   saveFinalAttempt,
   syncActiveAttemptToFirestore,
@@ -208,20 +210,36 @@ function UHPage({ uid, email, isTeacher, accessAllowed, prerequisites }: UHPageP
 
   useEffect(() => {
     if (!accessAllowed || isTeacher) return
+    let cancelled = false
     const timeoutId = window.setTimeout(() => {
-      const restored = readActiveAttempt(uid)
-      if (restored.error) setNotice(restored.error)
-      if (restored.attempt) {
-        attemptRef.current = restored.attempt
-        setAttempt(restored.attempt)
-        setPhase('exam')
-        setClock(Date.now())
-        void syncActiveAttemptToFirestore(uid, email, restored.attempt).then((error) => {
-          if (error) setSyncMessage(error)
-        })
-      }
+      void (async () => {
+        const restored = readActiveAttempt(uid)
+        if (restored.error) setNotice(restored.error)
+        if (!restored.attempt) return
+        try {
+          if (await isUHAttemptReset(restored.attempt.attemptId)) {
+            if (!cancelled) clearActiveAttempt(uid)
+            return
+          }
+          if (cancelled) return
+          attemptRef.current = restored.attempt
+          setAttempt(restored.attempt)
+          setPhase('exam')
+          setClock(Date.now())
+          void syncActiveAttemptToFirestore(uid, email, restored.attempt).then((error) => {
+            if (error) setSyncMessage(error)
+          })
+        } catch (error) {
+          if (!cancelled) setNotice(error instanceof Error
+            ? `Status reset ujian tidak dapat diperiksa: ${error.message}`
+            : 'Status reset ujian tidak dapat diperiksa.')
+        }
+      })()
     }, 0)
-    return () => window.clearTimeout(timeoutId)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timeoutId)
+    }
   }, [accessAllowed, email, isTeacher, uid])
 
   useEffect(() => {
