@@ -300,6 +300,21 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
   const [answersChecked, setAnswersChecked] = useState(false)
   const [answerResults, setAnswerResults] = useState<Record<string, boolean> | null>(null)
   const readingEndRef = useRef<HTMLDivElement>(null)
+  const practiceStartRef = useRef<HTMLDivElement>(null)
+  const shouldScrollToPracticeRef = useRef(false)
+  const [readingCompletionNotice, setReadingCompletionNotice] = useState('')
+
+  useEffect(() => {
+    if (activeTab !== 'latihan' || !shouldScrollToPracticeRef.current) return
+    shouldScrollToPracticeRef.current = false
+    practiceStartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [activeTab])
+
+  useEffect(() => {
+    if (!readingCompletionNotice) return
+    const timeoutId = window.setTimeout(() => setReadingCompletionNotice(''), 6000)
+    return () => window.clearTimeout(timeoutId)
+  }, [readingCompletionNotice])
 
   useEffect(() => {
     if (activeTab !== 'bahan' || progress.isBacaanSelesai || isTeacher) return
@@ -336,11 +351,15 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
   }
 
   function markReadingComplete() {
+    if (progress.isBacaanSelesai) return
     onProgressChange({
       ...progress,
       isBacaanSelesai: true,
       isModul2Lulus: isModule2Passed({ ...progress, isBacaanSelesai: true }),
     })
+    shouldScrollToPracticeRef.current = true
+    setReadingCompletionNotice('Bahan bacaan Modul 2 selesai! Silakan kerjakan latihan soal berikut. Minimal skor 85% untuk membuka Modul 3.')
+    setActiveTab('latihan')
   }
 
   function checkAnswers() {
@@ -420,6 +439,7 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
           <span>02</span><span>Latihan Soal</span>
         </button>
       </nav>
+      {readingCompletionNotice && <p className="m2-reading-completion-toast" role="status">{readingCompletionNotice}</p>}
 
       {activeTab === 'bahan' ? (
         <div className="m2-reading">
@@ -645,7 +665,7 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
           </section>
         </div>
       ) : (
-        <div className="m2-practice">
+        <div className="m2-practice" id="module2-practice" ref={practiceStartRef}>
           <section className="m2-stimulus">
             <span className="m2-eyebrow">STIMULUS & PERTANYAAN PEMANTIK</span>
             <p>Perhatikan reaksi N₂(g) + 3H₂(g) ⇌ 2NH₃(g) dan CaCO₃(s) ⇌ CaO(s) + CO₂(g).</p>

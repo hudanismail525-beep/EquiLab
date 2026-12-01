@@ -3,6 +3,7 @@ import { firebaseConfigError, firebaseDb } from './firebase.js'
 
 export type StudentProgressUpdate = {
   module1Complete?: boolean
+  module2ReadingComplete?: boolean
   module2Score?: number | null
   module2Passed?: boolean
   module3Score?: number | null

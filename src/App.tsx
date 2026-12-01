@@ -311,6 +311,7 @@ function App() {
       setUHProgressError(saveUHPrerequisites(authUser.uid, nextPrerequisites) ?? storedUHProgress.error ?? '')
       pushStudentProgress({
         module1Complete,
+        module2ReadingComplete: storedProgress.progress.isBacaanSelesai,
         module2Score: storedProgress.progress.skorLatihan,
         module2Passed: module2Complete,
         module3Score: savedModule3.score,
@@ -380,6 +381,7 @@ function App() {
       setUHProgressError(saveUHPrerequisites(authUser.uid, nextPrerequisites) ?? '')
     }
     pushStudentProgress({
+      module2ReadingComplete: nextProgress.isBacaanSelesai,
       module2Score: nextProgress.skorLatihan,
       module2Passed: nextProgress.isModul2Lulus,
     })
