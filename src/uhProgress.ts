@@ -1,5 +1,6 @@
 export type UHPrerequisites = {
   module1Complete: boolean
+  module1Score: number | null
   module2Complete: boolean
   module3Complete: boolean
   module3ReadComplete: boolean
@@ -8,9 +9,11 @@ export type UHPrerequisites = {
 }
 
 export const MODULE1_SLIDE_COUNT = 8
+export const MODULE1_PASS_MARK = 80
 
 export const emptyUHPrerequisites: UHPrerequisites = {
   module1Complete: false,
+  module1Score: null,
   module2Complete: false,
   module3Complete: false,
   module3ReadComplete: false,
@@ -42,9 +45,17 @@ export function readUHPrerequisites(userId: string): { value: UHPrerequisites; e
       ? rawModule3Score
       : null
     const module3ReadComplete = data.module3ReadComplete === true
+    const rawModule1Score = data.module1Score
+    const module1Score = typeof rawModule1Score === 'number'
+      && Number.isFinite(rawModule1Score)
+      && rawModule1Score >= 0
+      && rawModule1Score <= 100
+      ? rawModule1Score
+      : null
     return {
       value: {
-        module1Complete: data.module1Complete === true && visitedSlides.length >= MODULE1_SLIDE_COUNT,
+        module1Complete: module1Score !== null && module1Score >= MODULE1_PASS_MARK,
+        module1Score,
         module2Complete: data.module2Complete === true,
         module3Complete: data.module3Complete === true
           && module3ReadComplete

@@ -9,7 +9,7 @@ import Module3Page from './Module3Page'
 import { readModule3Progress } from './module3Progress'
 import UHPage from './UHPage'
 import { emptyModule2Progress, isModule2Passed, readModule2Progress, saveModule2Progress, type Module2Progress } from './module2Progress'
-import { emptyUHPrerequisites, MODULE1_SLIDE_COUNT, readUHPrerequisites, saveUHPrerequisites, type UHPrerequisites } from './uhProgress'
+import { emptyUHPrerequisites, MODULE1_PASS_MARK, readUHPrerequisites, saveUHPrerequisites, type UHPrerequisites } from './uhProgress'
 import { isTeacherEmail } from './config/teacherAccess'
 import { syncStudentProgress, type StudentProgressUpdate } from './studentProgress'
 import TeacherPanelPage from './TeacherPanelPage'
@@ -138,7 +138,7 @@ const futureModules = [
   },
 ]
 
-const module2LockedMessage = 'Selesaikan seluruh bacaan pada Modul 1 terlebih dahulu untuk membuka Modul 2.'
+const module2LockedMessage = `Jawab benar minimal ${MODULE1_PASS_MARK}% pada latihan Modul 1 untuk membuka Modul 2.`
 const module3LockedMessage = 'Selesaikan seluruh bacaan dan raih nilai latihan minimal 85% pada Modul 2 untuk membuka Modul 3.'
 
 const pretestQuestions = [
@@ -295,7 +295,8 @@ function App() {
       setModule2ProgressError(storedProgress.error ?? '')
       const storedUHProgress = readUHPrerequisites(authUser.uid)
       const savedModule3 = readModule3Progress(authUser.uid)
-      const module1Complete = storedUHProgress.value.visitedSlides.length >= MODULE1_SLIDE_COUNT
+      const module1Complete = storedUHProgress.value.module1Score !== null
+        && storedUHProgress.value.module1Score >= MODULE1_PASS_MARK
       const module2Complete = isModule2Passed(storedProgress.progress)
       const module3Complete = savedModule3.complete
       const nextPrerequisites = {
@@ -324,20 +325,15 @@ function App() {
     if (!authUser || progressLoadedUid !== authUser.uid || currentSlideIndex < 0 || uhPrerequisites.visitedSlides.includes(currentSlideIndex)) return
     const timeoutId = window.setTimeout(() => {
       const visitedSlides = [...uhPrerequisites.visitedSlides, currentSlideIndex]
-      const complete = visitedSlides.length >= MODULE1_SLIDE_COUNT
       const next = {
         ...uhPrerequisites,
         visitedSlides,
-        module1Complete: uhPrerequisites.module1Complete || complete,
       }
       setUHPrerequisites(next)
       setUHProgressError(saveUHPrerequisites(authUser.uid, next) ?? '')
-      if (!uhPrerequisites.module1Complete && next.module1Complete) {
-        pushStudentProgress({ module1Complete: true })
-      }
     }, 0)
     return () => window.clearTimeout(timeoutId)
-  }, [authUser, currentSlideIndex, uhPrerequisites, progressLoadedUid, pushStudentProgress])
+  }, [authUser, currentSlideIndex, uhPrerequisites, progressLoadedUid])
 
   useEffect(() => {
     function syncPageWithHash() {
@@ -387,6 +383,15 @@ function App() {
       module2Score: nextProgress.skorLatihan,
       module2Passed: nextProgress.isModul2Lulus,
     })
+  }
+
+  function handleModule1Complete(score: number) {
+    if (score < MODULE1_PASS_MARK || uhPrerequisites.module1Complete) return
+
+    const nextPrerequisites = { ...uhPrerequisites, module1Complete: true, module1Score: score }
+    setUHPrerequisites(nextPrerequisites)
+    if (authUser) setUHProgressError(saveUHPrerequisites(authUser.uid, nextPrerequisites) ?? '')
+    pushStudentProgress({ module1Complete: true })
   }
 
   const updateModule3Progress = useCallback((progress: { score: number | null; readConfirmed: boolean; complete: boolean }) => {
@@ -570,7 +575,7 @@ function App() {
           </nav>
         </main>
       ) : currentPage === 'module1' ? (
-        <Module1Page />
+        <Module1Page onComplete={handleModule1Complete} />
       ) : currentPage === 'module2' ? (
         module2Unlocked ? (
           <Module2Page progress={module2Progress} progressError={module2ProgressError} onProgressChange={handleModule2ProgressChange} />

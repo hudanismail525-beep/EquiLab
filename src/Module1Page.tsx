@@ -5,11 +5,14 @@ import {
   module1Simulation,
   module1Summary,
 } from './data/module1'
+import { MODULE1_PASS_MARK } from './uhProgress'
 
 type PracticeAnswer = {
   answer: string
   checked: boolean
 }
+
+type Module1PageProps = { onComplete: (score: number) => void }
 
 const module1Navigation = [
   ...legacyLearningSections.map((section) => ({
@@ -141,7 +144,7 @@ function Module1Simulation() {
   )
 }
 
-function Module1Page() {
+function Module1Page({ onComplete }: Module1PageProps) {
   const [answers, setAnswers] = useState<Record<string, PracticeAnswer>>({})
   const [activeQuestionIndex, setActiveQuestionIndex] = useState(0)
   const activeQuestion = module1Questions[activeQuestionIndex]
@@ -154,6 +157,9 @@ function Module1Page() {
       answers[question.id]?.checked &&
       answers[question.id]?.answer === question.answer,
   ).length
+  const canContinue = isComplete
+    && checkedAnswerCount === module1Questions.length
+    && correctAnswerCount * 100 >= module1Questions.length * MODULE1_PASS_MARK
   const currentAnswer = activeQuestion ? answers[activeQuestion.id] : undefined
   const selectedAnswer = currentAnswer?.answer ?? ''
   const answerChecked = currentAnswer?.checked ?? false
@@ -383,13 +389,28 @@ function Module1Page() {
         <ul>
           {module1Summary.map((item) => <li key={item}>{item}</li>)}
         </ul>
+        <p className="module1-pass-status" role="status">
+          {isComplete
+            ? `Nilai latihan: ${Math.round((correctAnswerCount / module1Questions.length) * 100)}%. Minimal ${MODULE1_PASS_MARK}% untuk membuka Modul 2.`
+            : `Jawab dan periksa semua soal. Minimal ${MODULE1_PASS_MARK}% benar untuk membuka Modul 2.`}
+        </p>
         <div className="module1-end-actions">
           <button className="button button-primary module1-posttest-disabled" type="button" disabled>
             Lanjut ke Posttest · segera hadir
           </button>
-          <a className="button button-module" href="#modul-2">
-            Lanjut ke Modul 2 <span aria-hidden="true">→</span>
-          </a>
+          {canContinue ? (
+            <a
+              className="button button-module"
+              href="#modul-2"
+              onClick={() => onComplete((correctAnswerCount / module1Questions.length) * 100)}
+            >
+              Lanjut ke Modul 2 <span aria-hidden="true">→</span>
+            </a>
+          ) : (
+            <button className="button button-module home-module-locked" type="button" disabled>
+              🔒 Lanjut ke Modul 2
+            </button>
+          )}
         </div>
       </section>
     </main>
