@@ -1100,3 +1100,205 @@
   .sheet-equation { min-height: 112px; font-size: clamp(18px, 5.4vw, 26px); }
   .hero-floating-label { min-height: 38px; padding: 8px 12px; font-size: 11px; }
 }
+
+.nav-toggle { display: none; }
+
+@media (max-width: 960px) {
+  .topbar {
+    display: grid;
+    grid-template-areas: "brand actions toggle";
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 0 12px;
+    min-height: 70px;
+    padding: 10px 0;
+  }
+
+  .brand { grid-area: brand; min-width: 0; }
+  .auth-user-actions {
+    grid-area: actions;
+    min-width: 0;
+    max-width: min(42vw, 250px);
+    gap: 8px;
+  }
+
+  .auth-user-email {
+    min-width: 0;
+    max-width: clamp(72px, 17vw, 170px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .auth-logout { min-height: 40px; flex: 0 0 auto; }
+  .nav-toggle {
+    grid-area: toggle;
+    width: 42px;
+    height: 42px;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 5px;
+    padding: 0;
+    border: 1px solid #e8e4ef;
+    border-radius: 10px;
+    color: #181e4b;
+    background: #fff;
+    cursor: pointer;
+  }
+
+  .nav-toggle span { width: 18px; height: 2px; border-radius: 2px; background: currentColor; transition: transform .18s ease, opacity .18s ease; }
+  .nav-toggle.is-open span:first-child { transform: translateY(7px) rotate(45deg); }
+  .nav-toggle.is-open span:nth-child(2) { opacity: 0; }
+  .nav-toggle.is-open span:last-child { transform: translateY(-7px) rotate(-45deg); }
+  .main-nav {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    left: 0;
+    z-index: 8;
+    height: auto;
+    display: none;
+    grid-area: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    overflow: auto;
+    padding: 9px;
+    border: 1px solid #eeecf3;
+    border-radius: 13px;
+    background: #fff;
+    box-shadow: 0 14px 35px #181e4b1a;
+  }
+
+  .main-nav.is-open { display: grid; }
+  .nav-link {
+    min-width: 0;
+    min-height: 44px;
+    justify-items: start;
+    padding: 0 11px;
+    border-radius: 8px;
+    font-size: 12px;
+  }
+
+  .nav-link:hover, .nav-link.active { background: #f8f7ff; }
+  .nav-link.active::after { right: auto; bottom: 8px; left: 11px; width: 22px; height: 2px; }
+  .main-nav::-webkit-scrollbar { display: none; }
+}
+
+@media (max-width: 768px) {
+  .app-shell { width: calc(100% - 32px); }
+  .hero-section,
+  .feature-grid,
+  .module-catalog-grid,
+  .learning-journey,
+  .roadmap-page .roadmap-grid,
+  .section-menu-page .learning-grid,
+  .m2-intro-card,
+  .m2-reading-grid,
+  .m2-fields-grid,
+  .module1-simulation-particles,
+  .module3-status,
+  .module3-catalyst-demo {
+    grid-template-columns: 1fr;
+  }
+
+  .hero-section { gap: 28px; padding: 42px 0; }
+  .hero-copy h1 { font-size: clamp(32px, 8.5vw, 52px); letter-spacing: -1.5px; }
+  .feature-grid { gap: 12px; }
+  .feature-card { min-height: 0; }
+  .module-catalog-grid { gap: 14px; }
+  .module-card { min-height: 0; }
+  .roadmap-page, .section-menu-page {
+    width: 100%;
+    height: auto;
+    min-height: calc(100dvh - 82px);
+    padding: 20px 0 28px;
+  }
+
+  .pretest-page { width: 100%; padding: 16px 0 28px; }
+  .section-menu-page .learning-grid { grid-template-rows: none; }
+  .page-heading h1,
+  .module1-heading h1,
+  .module2-heading h1,
+  .lesson-content h1 {
+    max-width: 100%;
+    font-size: clamp(25px, 6.8vw, 36px);
+    line-height: 1.18;
+    letter-spacing: -.8px;
+    overflow-wrap: anywhere;
+  }
+
+  .lesson-page, .module1-page, .module2-page, .module3-page, .uh-page {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .module1-section-heading { grid-template-columns: 30px minmax(0, 1fr); gap: 9px; }
+  .module1-section-progress { grid-column: 2; margin: -2px 0 0; text-align: left; }
+  .module1-content, .module2-section-content, .module3-sim-content { margin-left: 0; }
+  .module1-simulation-arrow { transform: rotate(90deg); }
+  .module1-formula, .module2-formula, .module3-formula,
+  .m2-equation, .m2-formula, .lesson-formula,
+  .uh-question-heading p.uh-reaction {
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-wrap: anywhere;
+  }
+
+  .module1-simulation, .module1-simulation-particles,
+  .module2-section, .module2-practice, .m2-activity,
+  .module3-simulation, .module3-sim-content,
+  .uh-question-card, .uh-answer-field, .teacher-answer-key {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .module1-option, .module2-option, .module3-tabs button, .m2-tabs button,
+  .answer-option, .uh-option, .page-nav-button, .module3-sim-controls .button,
+  .button, .uh-primary-button, .uh-cancel-button {
+    min-height: 44px;
+  }
+
+  .module1-option, .module2-option, .answer-option, .uh-option,
+  .teacher-answer-key, .teacher-answer-key p, .pretest-question legend,
+  .module-content p, .module1-paragraph, .module2-paragraph,
+  .module3-paragraph, .uh-question-heading p {
+    overflow-wrap: anywhere;
+    word-wrap: break-word;
+  }
+
+  .module3-overall-status { align-items: flex-start; flex-direction: column; }
+  .module3-tabs, .m2-tabs { flex-wrap: wrap; }
+  .module3-tabs button, .m2-tabs button { flex: 1 1 auto; justify-content: center; }
+  .module3-sim-controls { gap: 8px; }
+  .module3-sim-controls .button { flex: 1 1 145px; }
+  .learning-grid, .roadmap-grid { grid-template-columns: 1fr; }
+  .page-nav-button { max-width: none; flex: 1 1 0; }
+  .uh-exam-header, .uh-exam-meta { flex-wrap: wrap; }
+  .uh-exam-header { align-items: flex-start; }
+  .uh-timer { min-width: 0; flex: 0 0 auto; font-size: clamp(18px, 5vw, 22px); }
+  .uh-exam-meta { justify-content: flex-start; }
+  .uh-chart-wrap { overflow-x: auto; }
+  .uh-chart { width: 100%; min-width: 0; height: auto; }
+  .uh-radio-choice { width: 44px; height: 44px; }
+  .uh-submit-bar { position: static; }
+}
+
+@media (max-width: 480px) {
+  .app-shell { width: calc(100% - 24px); }
+  .topbar { grid-template-columns: minmax(0, 1fr) auto auto; gap: 0 8px; }
+  .auth-user-actions { max-width: 38vw; gap: 5px; }
+  .auth-user-email { max-width: clamp(48px, 15vw, 72px); font-size: 10px; }
+  .auth-logout { min-height: 40px; padding: 0 9px; font-size: 10px; }
+  .brand { gap: 7px; }
+  .brand-name { font-size: 16px; }
+  .nav-toggle { width: 40px; height: 40px; }
+  .main-nav { grid-template-columns: 1fr; max-height: min(70dvh, 500px); }
+  .section-menu-page, .roadmap-page { padding: 16px 0 24px; }
+  .page-nav-button { min-width: 0; gap: 6px; padding: 8px; }
+  .page-nav-button b { white-space: normal; }
+  .uh-exam-header { gap: 10px; }
+  .uh-timer { width: 100%; text-align: left; }
+  .uh-exam-meta { flex-direction: column; gap: 5px; }
+  .uh-rules-card, .uh-lock-card, .uh-finish-card { padding: 16px; }
+  .teacher-answer-key { padding: 11px; }
+}

@@ -88,7 +88,7 @@
 .auth-logout:disabled { cursor: wait; opacity: .6; }
 .auth-session-error { margin: -8px 0 12px; }
 
-@media (max-width: 760px) {
+@media (max-width: 960px) {
   .auth-page { grid-template-columns: minmax(0, 480px); gap: 22px; padding: 30px 20px; }
   .auth-side-note { display: none; }
 }
@@ -100,4 +100,19 @@
   .auth-card-body { padding: 27px 22px 24px; }
   .auth-footer { padding: 13px 20px; }
   .auth-user-email { max-width: 110px; }
+}
+
+.auth-page { width: 100%; align-content: center; }
+.auth-card { width: min(100%, 480px); }
+.auth-user-actions { min-width: 0; }
+.auth-user-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auth-logout { flex: 0 0 auto; }
+
+@media (max-width: 960px) {
+  .auth-user-email { max-width: clamp(72px, 17vw, 170px); }
+}
+
+@media (max-width: 480px) {
+  .auth-page { min-height: 100svh; padding: 16px 12px; }
+  .auth-user-email { max-width: clamp(48px, 15vw, 72px); }
 }

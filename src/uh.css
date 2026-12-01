@@ -115,3 +115,35 @@
   .uh-prerequisite-list li { grid-template-columns: 20px minmax(0, 1fr); }
   .uh-prerequisite-list b { grid-column: 2; }
 }
+
+.uh-chart-wrap { max-width: 100%; }
+.uh-chart { width: 100%; min-width: 0; height: auto; }
+.uh-question-card, .uh-answer-field, .uh-option, .uh-teacher-mrs { min-width: 0; max-width: 100%; }
+.uh-option, .uh-answer-field, .uh-question-heading p, .teacher-answer-key { overflow-wrap: anywhere; word-wrap: break-word; }
+
+@media (max-width: 768px) {
+  .uh-page { width: 100%; max-width: 100%; padding: 20px 0 32px; }
+  .uh-exam-header { align-items: flex-start; flex-wrap: wrap; gap: 10px 16px; }
+  .uh-exam-header > div:first-child { min-width: 0; flex: 1 1 220px; }
+  .uh-exam-header h1 { font-size: clamp(24px, 6vw, 34px); overflow-wrap: anywhere; }
+  .uh-timer { min-width: 0; padding: 9px 12px; font-size: clamp(18px, 4vw, 22px); }
+  .uh-exam-meta { align-items: flex-start; flex-wrap: wrap; gap: 6px 14px; line-height: 1.5; }
+  .uh-question-card { padding: 17px 14px; }
+  .uh-options, .uh-answer-field { margin-left: 0; }
+  .uh-option { min-height: 44px; padding: 10px; }
+  .uh-answer-field textarea, .uh-answer-field input { min-height: 44px; }
+  .uh-table-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+  .uh-chart-wrap { overflow-x: hidden; }
+  .uh-submit-bar { position: static; flex-wrap: wrap; gap: 9px; }
+}
+
+@media (max-width: 420px) {
+  .uh-page { padding-top: 16px; }
+  .uh-heading h1, .uh-lock-card h1, .uh-finish-card h1 { font-size: clamp(25px, 8vw, 32px); }
+  .uh-exam-header { flex-direction: column; }
+  .uh-timer { width: 100%; text-align: left; }
+  .uh-exam-meta { flex-direction: column; gap: 4px; }
+  .uh-question-heading { grid-template-columns: 32px minmax(0, 1fr); gap: 8px; }
+  .uh-prerequisite-list li { grid-template-columns: 20px minmax(0, 1fr); }
+  .uh-prerequisite-list li b { grid-column: 2; }
+}

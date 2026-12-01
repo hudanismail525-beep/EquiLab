@@ -234,6 +234,7 @@ function App() {
   const [currentPage, setCurrentPage] = useState(() =>
     getPageType(window.location.pathname, window.location.hash),
   )
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [pretestAnswers, setPretestAnswers] = useState<
     Record<string, { answer: number; questionVersion: string }>
   >({})
@@ -259,21 +260,25 @@ function App() {
     const destination = getPageType('/', link.hash)
     if ((destination === 'module1' || destination === 'sections') && !module1Unlocked) {
       event.preventDefault()
+      setMobileNavOpen(false)
       setNavigationMessage(module1LockedMessage)
       return
     }
     if (destination === 'module2' && !module2Unlocked) {
       event.preventDefault()
+      setMobileNavOpen(false)
       setNavigationMessage(module2LockedMessage)
       return
     }
     if (destination === 'module3' && !module3Unlocked) {
       event.preventDefault()
+      setMobileNavOpen(false)
       setNavigationMessage(module3LockedMessage)
       return
     }
 
     event.preventDefault()
+    setMobileNavOpen(false)
     const pathname = window.location.pathname === '/panel-guru' ? '/' : window.location.pathname
     window.history.pushState(null, '', `${pathname}${link.hash}`)
     setCurrentSlideIndex(getSlideIndex(link.hash))
@@ -505,7 +510,19 @@ function App() {
           <span className="brand-mark" aria-hidden="true">⇌</span>
           <span className="brand-name">EquiLab <b>11</b></span>
         </a>
-        <nav className="main-nav" aria-label="Navigasi utama" onClick={navigateMainNav}>
+        <button
+          className={`nav-toggle${mobileNavOpen ? ' is-open' : ''}`}
+          type="button"
+          aria-label={mobileNavOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'}
+          aria-expanded={mobileNavOpen}
+          aria-controls="main-nav"
+          onClick={() => setMobileNavOpen((open) => !open)}
+        >
+          <span />
+          <span />
+          <span />
+        </button>
+        <nav id="main-nav" className={`main-nav${mobileNavOpen ? ' is-open' : ''}`} aria-label="Navigasi utama" onClick={navigateMainNav}>
           <a className={`nav-link${!currentSlide && currentPage === 'home' ? ' active' : ''}`} href="#beranda">Beranda</a>
           <a className={`nav-link${currentPage === 'pretest' ? ' active' : ''}`} href="#pretest">Pretest</a>
           <a className={`nav-link${currentPage === 'roadmap' ? ' active' : ''}`} href="#rencana-belajar">Rencana Belajar</a>

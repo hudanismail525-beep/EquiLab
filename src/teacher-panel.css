@@ -114,3 +114,33 @@
   .teacher-grade-box .teacher-export-button { width: 100%; }
   .teacher-result-count { width: 100%; margin-left: 0; }
 }
+
+.teacher-dashboard { max-width: 100%; }
+.teacher-table-wrap { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+.teacher-table { width: 100%; }
+.teacher-panel-section, .teacher-essay-card, .teacher-grade-box { min-width: 0; }
+
+@media (max-width: 768px) {
+  .teacher-dashboard { width: 100%; padding: 20px 0 32px; }
+  .teacher-header { align-items: stretch; gap: 14px; }
+  .teacher-header-actions { width: 100%; justify-content: flex-start; }
+  .teacher-header-actions > * { min-height: 44px; }
+  .teacher-tabs { gap: 6px; }
+  .teacher-tabs button { min-height: 44px; }
+  .teacher-controls { align-items: stretch; }
+  .teacher-controls label, .teacher-controls label:not(.teacher-search) { flex: 1 1 180px; }
+  .teacher-controls input, .teacher-controls select { min-height: 44px; }
+  .teacher-secondary-button, .teacher-reset-button, .teacher-export-button { min-height: 44px; }
+  .teacher-actions button { min-height: 40px; }
+  .teacher-modal { max-height: 85dvh; }
+}
+
+@media (max-width: 420px) {
+  .teacher-dashboard { width: 100%; }
+  .teacher-stat-grid { grid-template-columns: 1fr; gap: 9px; }
+  .teacher-stat-card { min-height: 86px; }
+  .teacher-header-actions { align-items: stretch; flex-direction: column; }
+  .teacher-header-actions > * { justify-content: center; }
+  .teacher-panel-section { padding: 10px; }
+  .teacher-grade-box .teacher-export-button { width: 100%; }
+}
