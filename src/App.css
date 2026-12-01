@@ -936,6 +936,10 @@
 
 .module-card:hover { transform: translateY(-4px); border-color: #e4d8b8; box-shadow: 0 16px 34px #34334b12; }
 .module-card.is-locked { background: #fff; }
+.module1-home-card.is-locked { border-color: #e6e5ec; background: linear-gradient(145deg, #fff 50%, #faf9fc 100%); }
+.module1-home-card.is-locked .module-equation { filter: saturate(.55); }
+.module1-home-card.is-locked .button-module { background: #9a98a8; }
+.module1-home-card.is-locked .button-module:hover { background: #848192; }
 .module-number { position: absolute; z-index: 1; top: 27px; right: 29px; color: #fff; font-size: 15px; letter-spacing: 0; }
 .module-equation { order: -1; min-height: 145px; margin-bottom: 19px; border: 0; border-radius: 12px; color: #181e4b; background: #fff4dc; font-size: 25px; }
 .module-card:nth-child(2) .module-equation { color: #534bc5; background: #efedff; }

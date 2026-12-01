@@ -141,6 +141,7 @@ const futureModules = [
 
 const module2LockedMessage = `Jawab benar minimal ${MODULE1_PASS_MARK}% pada latihan Modul 1 untuk membuka Modul 2.`
 const module3LockedMessage = 'Selesaikan seluruh bacaan dan raih nilai latihan minimal 85% pada Modul 2 untuk membuka Modul 3.'
+const module1LockedMessage = 'Kerjakan dan selesaikan Pretest Kesetimbangan Kimia untuk membuka Modul 1.'
 
 const pretestQuestions = [
   {
@@ -239,7 +240,9 @@ function App() {
   const [activePretestIndex, setActivePretestIndex] = useState(0)
   const [isPretestAnswerChecked, setIsPretestAnswerChecked] = useState(false)
   const [pretestSubmitted, setPretestSubmitted] = useState(false)
+  const [pretestCompletedUid, setPretestCompletedUid] = useState<string | null>(null)
   const isTeacher = isTeacherEmail(authUser?.email)
+  const module1Unlocked = isTeacher || (authUser !== null && pretestCompletedUid === authUser.uid)
   const lastModule3SyncRef = useRef<string | null>(null)
 
   const pushStudentProgress = useCallback((update: StudentProgressUpdate) => {
@@ -254,6 +257,11 @@ function App() {
     if (!link || !event.currentTarget.contains(link) || link.origin !== window.location.origin || !link.hash) return
 
     const destination = getPageType('/', link.hash)
+    if ((destination === 'module1' || destination === 'sections') && !module1Unlocked) {
+      event.preventDefault()
+      setNavigationMessage(module1LockedMessage)
+      return
+    }
     if (destination === 'module2' && !module2Unlocked) {
       event.preventDefault()
       setNavigationMessage(module2LockedMessage)
@@ -286,11 +294,15 @@ function App() {
         setModule2Progress(emptyModule2Progress)
         setModule2ProgressError('')
         setProgressLoadedUid(null)
+        setPretestCompletedUid(null)
         setUHPrerequisites(emptyUHPrerequisites)
         setUHProgressError('')
         return
       }
 
+      const pretestCompletion = readPretestCompletion(authUser.uid)
+      setPretestCompletedUid(pretestCompletion.completed ? authUser.uid : null)
+      setNavigationMessage(pretestCompletion.error ?? '')
       const storedProgress = readModule2Progress(authUser.uid)
       setModule2Progress(storedProgress.progress)
       setModule2ProgressError(storedProgress.error ?? '')
@@ -497,7 +509,14 @@ function App() {
           <a className={`nav-link${!currentSlide && currentPage === 'home' ? ' active' : ''}`} href="#beranda">Beranda</a>
           <a className={`nav-link${currentPage === 'pretest' ? ' active' : ''}`} href="#pretest">Pretest</a>
           <a className={`nav-link${currentPage === 'roadmap' ? ' active' : ''}`} href="#rencana-belajar">Rencana Belajar</a>
-          <a className={`nav-link${currentPage === 'module1' || currentPage === 'sections' || currentSlide ? ' active' : ''}`} href="#modul-1">Modul 1</a>
+          <a
+            className={`nav-link${currentPage === 'module1' || currentPage === 'sections' || currentSlide ? ' active' : ''}${module1Unlocked ? '' : ' nav-link-locked'}`}
+            href="#modul-1"
+            aria-disabled={!module1Unlocked}
+            title={module1Unlocked ? 'Modul 1' : module1LockedMessage}
+          >
+            Modul 1{module1Unlocked ? '' : ' 🔒'}
+          </a>
           <a
             className={`nav-link${currentPage === 'module2' ? ' active' : ''}${module2Unlocked ? '' : ' nav-link-locked'}`}
             href="#modul-2"
@@ -533,7 +552,12 @@ function App() {
       {studentProgressSyncError && <p className="auth-message auth-message-error" role="alert">{studentProgressSyncError}</p>}
       {navigationMessage && <p className="auth-message auth-message-error" role="alert">{navigationMessage}</p>}
 
-      {currentSlide ? (
+      {!module1Unlocked && (currentSlide !== null || currentPage === 'module1' || currentPage === 'sections') ? (
+        <main className="module-access-locked" role="alert">
+          <span aria-hidden="true">🔒</span><h1>Modul 1 terkunci</h1><p>{module1LockedMessage}</p>
+          <a className="button button-primary" href="#pretest">Kerjakan Pretest</a>
+        </main>
+      ) : currentSlide ? (
         <main className="lesson-page" aria-labelledby="lesson-title">
           <div className="lesson-breadcrumb">
             <a href="#modul-1">Modul 1</a><span aria-hidden="true">/</span><span>{currentSlide.section.number}</span><span aria-hidden="true">/</span><span>Slide {currentSlide.pointIndex + 1}</span>
@@ -651,10 +675,13 @@ function App() {
           </div>
           <div className="roadmap-grid">
             {futureModules.map((module) => {
+              const isModule1Locked = module.number === '01' && !module1Unlocked
               const isModule2Locked = module.number === '02' && !module2Unlocked
               const isModule3Locked = module.number === '03' && !module3Unlocked
-              const isLocked = isModule2Locked || isModule3Locked
-              const lockMessage = isModule2Locked ? module2LockedMessage : module3LockedMessage
+              const isLocked = isModule1Locked || isModule2Locked || isModule3Locked
+              const lockMessage = isModule1Locked
+                ? module1LockedMessage
+                : isModule2Locked ? module2LockedMessage : module3LockedMessage
               const href = isLocked ? undefined : module.href
               return href ? (
                 <a className="roadmap-card roadmap-card-link" href={href} key={module.number}>
@@ -667,7 +694,19 @@ function App() {
                   <div className="roadmap-card-top"><span className="roadmap-number">{module.number}</span><span className="availability unavailable">TERKUNCI 🔒</span></div>
                   <h2>{module.title}</h2>
                   <p>{lockMessage}</p>
-                  <button className="roadmap-locked-action" type="button" onClick={() => setNavigationMessage(lockMessage)}>Lihat syarat</button>
+                  <button
+                    className="roadmap-locked-action"
+                    type="button"
+                    onClick={() => {
+                      if (isModule1Locked) {
+                        window.location.hash = '#pretest'
+                        return
+                      }
+                      setNavigationMessage(lockMessage)
+                    }}
+                  >
+                    {isModule1Locked ? 'Kerjakan Pretest' : 'Lihat syarat'}
+                  </button>
                 </article>
               ) : (
                 <article className="roadmap-card" key={module.number} aria-label={`${module.title}, belum tersedia`}>
@@ -837,6 +876,9 @@ function App() {
                   onClick={() => {
                     if (activePretestIndex === pretestQuestions.length - 1) {
                       setPretestSubmitted(true)
+                      const saveError = savePretestCompletion(authUser.uid)
+                      setPretestCompletedUid(authUser.uid)
+                      if (saveError) setNavigationMessage(saveError)
                       if (!isTeacher) window.location.hash = '#beranda'
                     } else {
                       setActivePretestIndex((index) => index + 1)
@@ -934,16 +976,22 @@ function App() {
           </div>
 
           <div className="module-catalog-grid">
-          <article className="module-card">
-            <div className="module-number" aria-hidden="true">01</div>
+          <article className={`module-card module1-home-card${module1Unlocked ? '' : ' is-locked'}`}>
+            <div className="module-number" aria-hidden="true">01{module1Unlocked ? '' : ' 🔒'}</div>
             <div className="module-content">
               <div className="module-meta"><span>MODUL 1</span><span className="meta-separator">·</span><span>KONSEP KESETIMBANGAN</span></div>
               <h3>Konsep Kesetimbangan</h3>
               <p>
                 Kenali reaksi bolak-balik dan keadaan dinamisnya. Perhatikan bahwa pada kesetimbangan, laju reaksi sama sementara konsentrasi tiap zat relatif tetap—nilainya tidak harus sama.
               </p>
-              <a className="button button-module" href="#modul-1">Mulai Belajar <span aria-hidden="true">→</span></a>
-              <a className="module-sections-link" href="#bagian-belajar">Lihat semua bagian <span aria-hidden="true">→</span></a>
+              {module1Unlocked ? (
+                <>
+                  <a className="button button-module" href="#modul-1">Mulai Belajar <span aria-hidden="true">→</span></a>
+                  <a className="module-sections-link" href="#bagian-belajar">Lihat semua bagian <span aria-hidden="true">→</span></a>
+                </>
+              ) : (
+                <a className="button button-module" href="#pretest">🔒 Kerjakan Pretest untuk membuka</a>
+              )}
             </div>
             <div className="module-equation" aria-label="A gas setimbang dengan B gas">
               <span>A<sub>(g)</sub></span><b>⇌</b><span>B<sub>(g)</sub></span>
@@ -1080,6 +1128,37 @@ function getAuthPageMode(hash: string) {
   if (hash === '#forgot-password') return 'forgot-password'
   if (hash === '#login' || !hash) return 'login'
   return null
+}
+
+function pretestStorageKey(userId: string) {
+  return `equilab:pretest-complete:${encodeURIComponent(userId)}`
+}
+
+function readPretestCompletion(userId: string): { completed: boolean; error: string | null } {
+  try {
+    return {
+      completed: localStorage.getItem(pretestStorageKey(userId)) === 'true',
+      error: null,
+    }
+  } catch (error) {
+    return {
+      completed: false,
+      error: error instanceof Error
+        ? `Status Pretest tidak dapat dibaca: ${error.message}`
+        : 'Status Pretest tidak dapat dibaca.',
+    }
+  }
+}
+
+function savePretestCompletion(userId: string): string | null {
+  try {
+    localStorage.setItem(pretestStorageKey(userId), 'true')
+    return null
+  } catch (error) {
+    return error instanceof Error
+      ? `Status Pretest tidak dapat disimpan: ${error.message}`
+      : 'Status Pretest tidak dapat disimpan.'
+  }
 }
 
 export default App
