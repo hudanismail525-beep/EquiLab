@@ -7,6 +7,8 @@
 }
 
 .uh-heading { max-width: 700px; margin: 0 auto 24px; }
+.uh-teacher-preview { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px 12px; margin: 0 auto 16px; padding: 11px 14px; border: 1px solid #86efac; border-radius: 9px; color: #14532d; background: #f0fdf4; font-size: 13px; }
+.uh-teacher-preview span { color: #166534; font-size: 12px; }
 .uh-heading h1, .uh-lock-card h1, .uh-finish-card h1 { margin: 9px 0; font-size: clamp(29px, 4vw, 42px); letter-spacing: -1.5px; }
 .uh-heading > p:last-child, .uh-lock-card > p, .uh-finish-card > p { color: #64748b; font-size: 14px; line-height: 1.7; }
 .uh-eyebrow { margin: 10px 0; color: #6d4cc3; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; }
@@ -50,6 +52,8 @@
 .uh-option:has(input:checked) { border-color: #c4b5fd; background: #faf8ff; }
 .uh-option input, .uh-radio-choice input { accent-color: #6d4cc3; }
 .uh-option b { color: #6d4cc3; }
+.uh-option.teacher-correct-option b { color: #15803d; }
+.uh-radio-choice .teacher-option-mark { display: block; grid-column: auto; font-size: 10px; }
 .uh-answer-field { display: grid; gap: 7px; margin: 14px 0 0 54px; color: #334155; font-size: 12px; font-weight: 700; line-height: 1.6; }
 .uh-answer-field textarea, .uh-answer-field input { width: 100%; padding: 10px 11px; border: 1px solid #dfe3ea; border-radius: 8px; color: #172033; background: #fff; font: inherit; font-size: 13px; font-weight: 400; resize: vertical; }
 .uh-answer-field textarea:focus, .uh-answer-field input:focus, .uh-mrs-table input:focus { outline: 2px solid #c4b5fd; border-color: #8b5cf6; }
@@ -79,6 +83,8 @@
 .uh-subquestion-title { margin: 20px 0 8px; color: #334155; font-size: 14px; }
 .uh-mrs-table td { min-width: 145px; }
 .uh-mrs-table input { width: 100%; min-width: 105px; padding: 9px 7px; border: 1px solid #dfe3ea; border-radius: 6px; text-align: center; font: inherit; font-size: 12px; }
+.uh-teacher-mrs { width: 100%; margin-top: 6px; border-collapse: collapse; }
+.uh-teacher-mrs th, .uh-teacher-mrs td { padding: 5px 8px; border: 1px solid #bbf7d0; text-align: center; }
 .uh-submit-bar { position: sticky; bottom: 10px; z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; padding: 13px 16px; border: 1px solid #e5e7eb; border-radius: 11px; background: #ffffffed; box-shadow: 0 8px 22px #11182715; backdrop-filter: blur(8px); }
 .uh-submit-bar > span { color: #64748b; font-size: 12px; }
 .uh-warning-backdrop, .uh-fullscreen-overlay { position: fixed; inset: 0; z-index: 20; display: grid; place-items: center; padding: 20px; background: #10101acc; }

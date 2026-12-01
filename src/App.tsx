@@ -359,16 +359,16 @@ function App() {
     })),
   )
   const currentSlide = currentSlideIndex >= 0 ? slides[currentSlideIndex] : null
-  const module2Unlocked = uhPrerequisites.module1Complete
+  const module2Unlocked = isTeacher || uhPrerequisites.module1Complete
   const module2Passed = isModule2Passed(module2Progress)
-  const module3Unlocked = module2Unlocked && module2Passed
+  const module3Unlocked = isTeacher || (module2Unlocked && module2Passed)
   const module3Passed = uhPrerequisites.module3Score !== null
     && uhPrerequisites.module3Score >= 85
-  const uhAccessAllowed = module2Unlocked
+  const uhAccessAllowed = isTeacher || (module2Unlocked
     && module2Passed
     && uhPrerequisites.module3Complete
     && uhPrerequisites.module3ReadComplete
-    && module3Passed
+    && module3Passed)
 
   function handleModule2ProgressChange(progress: Module2Progress) {
     const nextProgress = { ...progress, isModul2Lulus: isModule2Passed(progress) }
@@ -575,10 +575,10 @@ function App() {
           </nav>
         </main>
       ) : currentPage === 'module1' ? (
-        <Module1Page onComplete={handleModule1Complete} />
+        <Module1Page isTeacher={isTeacher} onComplete={handleModule1Complete} />
       ) : currentPage === 'module2' ? (
         module2Unlocked ? (
-          <Module2Page progress={module2Progress} progressError={module2ProgressError} onProgressChange={handleModule2ProgressChange} />
+          <Module2Page isTeacher={isTeacher} progress={module2Progress} progressError={module2ProgressError} onProgressChange={handleModule2ProgressChange} />
         ) : (
           <main className="module-access-locked" role="alert">
             <span aria-hidden="true">🔒</span><h1>Modul 2 terkunci</h1><p>{module2LockedMessage}</p>
@@ -589,6 +589,7 @@ function App() {
         <UHPage
           uid={authUser.uid}
           email={authUser.email ?? ''}
+          isTeacher={isTeacher}
           accessAllowed={uhAccessAllowed}
           prerequisites={{
             module1: uhPrerequisites.module1Complete,
@@ -602,7 +603,7 @@ function App() {
         />
       ) : currentPage === 'module3' ? (
         module3Unlocked ? (
-          <Module3Page userId={authUser.uid} onProgressChange={updateModule3Progress} />
+          <Module3Page isTeacher={isTeacher} userId={authUser.uid} onProgressChange={updateModule3Progress} />
         ) : (
           <main className="module-access-locked" role="alert">
             <span aria-hidden="true">🔒</span><h1>Modul 3 terkunci</h1><p>{module3LockedMessage}</p>
@@ -731,9 +732,19 @@ function App() {
                       </div>
                       <div>
                         <dt>Jawaban benar</dt>
-                        <dd>{String.fromCharCode(65 + question.answer)}. {question.options[question.answer]}</dd>
+                        <dd>
+                          {String.fromCharCode(65 + question.answer)}. {question.options[question.answer]}
+                          {isTeacher && <span className="teacher-option-mark"> ✓ Kunci Jawaban</span>}
+                        </dd>
                       </div>
                     </dl>
+                    {isTeacher && (
+                      <aside className="teacher-answer-key">
+                        <b>Kunci Jawaban Guru</b>
+                        <p><strong>{String.fromCharCode(65 + question.answer)}.</strong> {question.options[question.answer]}</p>
+                        <p><strong>Pembahasan:</strong> {question.explanation}</p>
+                      </aside>
+                    )}
                     <p className="answer-explanation"><b>Pembahasan</b>{question.explanation}</p>
                   </article>
                 )
@@ -759,7 +770,7 @@ function App() {
                     </legend>
                     <div className="answer-options">
                       {question.options.map((option, optionIndex) => (
-                        <label className="answer-option" key={option}>
+                        <label className={`answer-option${isTeacher && optionIndex === question.answer ? ' teacher-correct-option' : ''}`} key={option}>
                           <input
                             className="answer-radio"
                             type="radio"
@@ -776,9 +787,18 @@ function App() {
                           />
                           <span className="option-letter" aria-hidden="true">{String.fromCharCode(65 + optionIndex)}</span>
                           <span className="answer-option-text">{option}</span>
+                          {isTeacher && optionIndex === question.answer && <span className="teacher-option-mark">✓ Kunci Jawaban</span>}
                         </label>
                       ))}
                     </div>
+
+                    {isTeacher && (
+                      <aside className="teacher-answer-key">
+                        <b>Kunci Jawaban Guru</b>
+                        <p><strong>{String.fromCharCode(65 + question.answer)}.</strong> {question.options[question.answer]}</p>
+                        <p><strong>Pembahasan:</strong> {question.explanation}</p>
+                      </aside>
+                    )}
 
                     {isPretestAnswerChecked && selectedAnswer !== undefined && (
                       <div className={`pretest-feedback ${isCorrect ? 'pretest-feedback-correct' : 'pretest-feedback-incorrect'}`} role="status" aria-live="polite">
@@ -924,7 +944,7 @@ function App() {
                 </button>
               )}
             </div>
-            <div className="module-equation" aria-label="Modul 3 terkunci hingga syarat Modul 2 terpenuhi">
+            <div className="module-equation" aria-label={module3Unlocked ? 'Modul 3 siap dipelajari' : 'Modul 3 terkunci hingga syarat Modul 2 terpenuhi'}>
               <span>{module3Unlocked ? 'N₂ + 3H₂ ⇌ 2NH₃' : '🔒 Modul 3'}</span>
               <small>{module3Unlocked ? 'SIAP DIPELAJARI' : 'SELESAIKAN MODUL 2 ≥85%'}</small>
             </div>
@@ -938,7 +958,7 @@ function App() {
               <p>Ujian teracak 60 menit tentang kesetimbangan kimia, tetapan, data konsentrasi, dan perhitungan MRS.</p>
               <a className="button button-module" href="#uh">{uhAccessAllowed ? 'Mulai Ulangan' : 'Lihat syarat UH 🔒'} <span aria-hidden="true">→</span></a>
             </div>
-            <div className="module-equation" aria-label="Ulangan Harian terkunci sampai tiga modul lulus">
+            <div className="module-equation" aria-label={uhAccessAllowed ? 'Ulangan Harian siap dikerjakan' : 'Ulangan Harian terkunci sampai tiga modul lulus'}>
               <span>{uhAccessAllowed ? 'A · B · C · D' : '🔒 Modul 1–3'}</span>
               <small>{uhAccessAllowed ? 'SIAP DIKERJAKAN' : 'WAJIB LULUS'}</small>
             </div>

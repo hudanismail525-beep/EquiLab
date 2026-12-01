@@ -12,7 +12,10 @@ type PracticeAnswer = {
   checked: boolean
 }
 
-type Module1PageProps = { onComplete: (score: number) => void }
+type Module1PageProps = {
+  isTeacher: boolean
+  onComplete: (score: number) => void
+}
 
 const module1Navigation = [
   ...legacyLearningSections.map((section) => ({
@@ -144,7 +147,7 @@ function Module1Simulation() {
   )
 }
 
-function Module1Page({ onComplete }: Module1PageProps) {
+function Module1Page({ isTeacher, onComplete }: Module1PageProps) {
   const [answers, setAnswers] = useState<Record<string, PracticeAnswer>>({})
   const [activeQuestionIndex, setActiveQuestionIndex] = useState(0)
   const activeQuestion = module1Questions[activeQuestionIndex]
@@ -157,9 +160,11 @@ function Module1Page({ onComplete }: Module1PageProps) {
       answers[question.id]?.checked &&
       answers[question.id]?.answer === question.answer,
   ).length
-  const canContinue = isComplete
+  const canContinue = isTeacher || (
+    isComplete
     && checkedAnswerCount === module1Questions.length
     && correctAnswerCount * 100 >= module1Questions.length * MODULE1_PASS_MARK
+  )
   const currentAnswer = activeQuestion ? answers[activeQuestion.id] : undefined
   const selectedAnswer = currentAnswer?.answer ?? ''
   const answerChecked = currentAnswer?.checked ?? false
@@ -303,7 +308,7 @@ function Module1Page({ onComplete }: Module1PageProps) {
                   </legend>
                   <div className="module1-options">
                     {activeQuestion.options.map((option) => (
-                      <label className="module1-option" key={option.id}>
+                      <label className={`module1-option${isTeacher && option.id === activeQuestion.answer ? ' teacher-correct-option' : ''}`} key={option.id}>
                         <input
                           type="radio"
                           name={activeQuestion.id}
@@ -313,9 +318,18 @@ function Module1Page({ onComplete }: Module1PageProps) {
                         />
                         <span className="module1-option-id">{option.id}</span>
                         <span className="module1-option-text">{option.text}</span>
+                        {isTeacher && option.id === activeQuestion.answer && <span className="teacher-option-mark">✓ Kunci Jawaban</span>}
                       </label>
                     ))}
                   </div>
+
+                  {isTeacher && (
+                    <aside className="teacher-answer-key">
+                      <b>Kunci Jawaban Guru</b>
+                      <p><strong>{activeQuestion.answer}.</strong> {activeQuestion.options.find((option) => option.id === activeQuestion.answer)?.text}</p>
+                      <p><strong>Pembahasan:</strong> {activeQuestion.explanation}</p>
+                    </aside>
+                  )}
 
                   {answerChecked && (
                     <div

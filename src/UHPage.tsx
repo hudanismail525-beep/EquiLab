@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { bankSoalUH, type PaketSoalUH } from './data/bankSoalUH'
+import { uhEssayRubric } from './data/uhEssayRubric'
 import {
   readActiveAttempt,
   saveActiveAttempt,
@@ -16,6 +17,7 @@ import './uh.css'
 type UHPageProps = {
   uid: string
   email: string
+  isTeacher: boolean
   accessAllowed: boolean
   prerequisites: {
     module1: boolean
@@ -185,7 +187,11 @@ function makeRecord(attempt: ActiveUHAttempt, userId: string, email: string, sta
   }
 }
 
-function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
+function TeacherPreviewBanner() {
+  return <aside className="uh-teacher-preview" role="status"><b>Mode Pratinjau Guru</b><span>Jawaban dan aktivitas di halaman ini tidak disimpan ke riwayat ujian siswa.</span></aside>
+}
+
+function UHPage({ uid, email, isTeacher, accessAllowed, prerequisites }: UHPageProps) {
   const [attempt, setAttempt] = useState<ActiveUHAttempt | null>(null)
   const [phase, setPhase] = useState<'rules' | 'exam' | 'submitted' | 'locked'>('rules')
   const [clock, setClock] = useState(0)
@@ -201,7 +207,7 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
   const finishRef = useRef<(current: ActiveUHAttempt, status: UHStatus) => void>(() => undefined)
 
   useEffect(() => {
-    if (!accessAllowed) return
+    if (!accessAllowed || isTeacher) return
     const timeoutId = window.setTimeout(() => {
       const restored = readActiveAttempt(uid)
       if (restored.error) setNotice(restored.error)
@@ -216,7 +222,7 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
       }
     }, 0)
     return () => window.clearTimeout(timeoutId)
-  }, [accessAllowed, email, uid])
+  }, [accessAllowed, email, isTeacher, uid])
 
   useEffect(() => {
     function syncFullscreenState() {
@@ -240,6 +246,10 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
     if (finalizedRef.current) return
     finalizedRef.current = true
     setPhase(status === 'locked' ? 'locked' : 'submitted')
+    if (isTeacher) {
+      setSyncMessage('Pratinjau guru selesai. Hasil tidak disimpan ke riwayat ujian.')
+      return
+    }
     const record = makeRecord(current, uid, email, status)
     const localError = saveFinalAttempt(uid, record)
     if (localError) setNotice(localError)
@@ -247,19 +257,19 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
       if (error) setSyncMessage(error)
       else setSyncMessage('Rekaman ujian berhasil disimpan ke Firestore.')
     })
-  }, [email, uid])
+  }, [email, isTeacher, uid])
 
   useEffect(() => {
     finishRef.current = finishAttempt
   }, [finishAttempt])
 
   useEffect(() => {
-    if (phase !== 'exam' || !attempt) return
+    if (phase !== 'exam' || !attempt || isTeacher) return
     if (attempt.deadline <= clock) finishRef.current(attempt, 'auto-submitted')
-  }, [attempt, clock, phase])
+  }, [attempt, clock, isTeacher, phase])
 
   useEffect(() => {
-    if (phase !== 'exam' || !attempt) return
+    if (phase !== 'exam' || !attempt || isTeacher) return
 
     function countViolation(kind: string) {
       const current = attemptRef.current
@@ -271,11 +281,13 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
       const updated = { ...current, riwayatPelanggaran: [...current.riwayatPelanggaran, violation] }
       attemptRef.current = updated
       setAttempt(updated)
-      const saveError = saveActiveAttempt(uid, updated)
-      if (saveError) setNotice(saveError)
-      void syncActiveAttemptToFirestore(uid, email, updated).then((error) => {
-        if (error) setSyncMessage(error)
-      })
+      if (!isTeacher) {
+        const saveError = saveActiveAttempt(uid, updated)
+        if (saveError) setNotice(saveError)
+        void syncActiveAttemptToFirestore(uid, email, updated).then((error) => {
+          if (error) setSyncMessage(error)
+        })
+      }
       if (updated.riwayatPelanggaran.length >= 3) {
         finishRef.current(updated, 'locked')
       } else {
@@ -320,18 +332,18 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
       document.removeEventListener('contextmenu', handleContextMenu)
       document.removeEventListener('keydown', handleKeyDown)
     }
-  }, [attempt, email, phase, uid])
+  }, [attempt, email, isTeacher, phase, uid])
 
   async function beginExam() {
     if (starting) return
     setStarting(true)
     setNotice('')
     try {
-      if (!document.fullscreenEnabled || !document.documentElement.requestFullscreen) {
+      if (!isTeacher && (!document.fullscreenEnabled || !document.documentElement.requestFullscreen)) {
         setNotice('Browser ini tidak mendukung Fullscreen API. Ujian tidak dapat dimulai.')
         return
       }
-      await document.documentElement.requestFullscreen()
+      if (!isTeacher) await document.documentElement.requestFullscreen()
       setFullscreenActive(true)
       const packetTypes = Object.keys(bankSoalUH) as PaketSoalUH[]
       const tipeSoal = packetTypes[Math.floor(Math.random() * packetTypes.length)]
@@ -344,21 +356,25 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
         jawaban: {},
         riwayatPelanggaran: [],
       }
-      const saveError = saveActiveAttempt(uid, freshAttempt)
-      if (saveError) {
-        setNotice(saveError)
-        if (document.fullscreenElement) await document.exitFullscreen()
-        setFullscreenActive(false)
-        return
+      if (!isTeacher) {
+        const saveError = saveActiveAttempt(uid, freshAttempt)
+        if (saveError) {
+          setNotice(saveError)
+          if (document.fullscreenElement) await document.exitFullscreen()
+          setFullscreenActive(false)
+          return
+        }
       }
       finalizedRef.current = false
       attemptRef.current = freshAttempt
       setAttempt(freshAttempt)
       setPhase('exam')
       setClock(Date.now())
-      void syncActiveAttemptToFirestore(uid, email, freshAttempt).then((error) => {
-        if (error) setSyncMessage(error)
-      })
+      if (!isTeacher) {
+        void syncActiveAttemptToFirestore(uid, email, freshAttempt).then((error) => {
+          if (error) setSyncMessage(error)
+        })
+      }
     } catch (error) {
       setNotice(error instanceof Error
         ? `Layar penuh tidak dapat diaktifkan: ${error.message}. Izinkan fullscreen lalu coba kembali.`
@@ -383,8 +399,10 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
     const updated = { ...attempt, jawaban: { ...attempt.jawaban, [key]: value } }
     attemptRef.current = updated
     setAttempt(updated)
-    const saveError = saveActiveAttempt(uid, updated)
-    if (saveError) setNotice(saveError)
+    if (!isTeacher) {
+      const saveError = saveActiveAttempt(uid, updated)
+      if (saveError) setNotice(saveError)
+    }
   }
 
   function submitExam() {
@@ -392,9 +410,10 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
     setConfirmSubmit(true)
   }
 
-  if (!accessAllowed) {
+  if (!accessAllowed && !isTeacher) {
     return (
       <main className="uh-page">
+        {isTeacher && <TeacherPreviewBanner />}
         <section className="uh-lock-card" aria-labelledby="uh-lock-title">
           <span className="uh-lock-icon" aria-hidden="true">🔒</span>
           <p className="uh-eyebrow">AKSES ULANGAN HARIAN</p>
@@ -422,11 +441,12 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
   if (phase === 'rules') {
     return (
       <main className="uh-page">
+        {isTeacher && <TeacherPreviewBanner />}
         <div className="uh-heading">
           <a className="uh-back-link" href="#beranda">← Beranda</a>
           <p className="uh-eyebrow">ULANGAN HARIAN · KIMIA XI</p>
           <h1>Kesetimbangan Kimia</h1>
-          <p>Baca tata tertib sebelum memulai. Paket soal dipilih acak dan tetap tersimpan jika halaman dimuat ulang.</p>
+          <p>{isTeacher ? 'Pratinjau ini tidak menyimpan attempt atau mengubah riwayat ujian siswa.' : 'Baca tata tertib sebelum memulai. Paket soal dipilih acak dan tetap tersimpan jika halaman dimuat ulang.'}</p>
         </div>
         <section className="uh-rules-card">
           <h2>Tata tertib ujian</h2>
@@ -439,7 +459,7 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
           </ol>
           {notice && <p className="uh-message" role="alert">{notice}</p>}
           <button className="uh-primary-button" type="button" onClick={() => void beginExam()} disabled={starting}>
-            {starting ? 'Menyiapkan ujian…' : 'Mulai Ujian (Mode Layar Penuh)'}
+            {starting ? 'Menyiapkan ujian…' : isTeacher ? 'Mulai Pratinjau' : 'Mulai Ujian (Mode Layar Penuh)'}
           </button>
         </section>
       </main>
@@ -449,13 +469,16 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
   if (phase === 'submitted' || phase === 'locked') {
     return (
       <main className="uh-page">
+        {isTeacher && <TeacherPreviewBanner />}
         <section className={`uh-finish-card${phase === 'locked' ? ' is-locked' : ''}`} role="status">
           <span className="uh-finish-icon" aria-hidden="true">{phase === 'locked' ? '🔒' : '✓'}</span>
           <p className="uh-eyebrow">STATUS UJIAN</p>
           <h1>{phase === 'locked' ? 'Ujian Terkunci Akibat Pelanggaran (3/3)' : 'Ujian berhasil dikumpulkan'}</h1>
           <p>{phase === 'locked'
             ? 'Ujian dihentikan setelah pelanggaran ketiga. Rekaman jawaban telah disimpan untuk ditinjau.'
-            : 'Jawaban dan rekaman ujian tersimpan. Hasil menunggu peninjauan guru.'}</p>
+            : isTeacher
+              ? 'Pratinjau selesai. Tidak ada jawaban atau rekaman yang disimpan.'
+              : 'Jawaban dan rekaman ujian tersimpan. Hasil menunggu peninjauan guru.'}</p>
           {syncMessage && <p className={syncMessage.includes('gagal') || syncMessage.includes('belum dikonfigurasi') ? 'uh-sync-warning' : 'uh-sync-success'} role="status">{syncMessage}</p>}
           {notice && <p className="uh-message" role="alert">{notice}</p>}
           <a className="uh-back-link" href="#beranda">Kembali ke beranda</a>
@@ -464,9 +487,10 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
     )
   }
 
-  if (!attempt) return <main className="uh-page"><p role="status">Memulihkan sesi ujian…</p></main>
+  if (!attempt) return <main className="uh-page">{isTeacher && <TeacherPreviewBanner />}<p role="status">Memulihkan sesi ujian…</p></main>
 
   const packet = bankSoalUH[attempt.tipeSoal]
+  const essayRubrics = uhEssayRubric[attempt.tipeSoal]
   const remaining = Math.max(0, attempt.deadline - clock)
   const isRestoringFullscreen = !fullscreenActive
   const updateText = (key: string) => (event: ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => updateAnswer(key, event.target.value)
@@ -482,14 +506,33 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
       <input id={`answer-${key}`} type="text" inputMode="decimal" placeholder="Masukkan nilai" value={typeof attempt.jawaban[key] === 'string' ? attempt.jawaban[key] as string : ''} onChange={updateText(key)} />
     </label>
   )
+  const renderEssayRubric = (key: string) => {
+    const rubric = essayRubrics[key]
+    if (!isTeacher || !rubric) return null
+    return (
+      <aside className="teacher-answer-key">
+        <b>Kunci Jawaban &amp; Rubrik Guru</b>
+        <p><strong>{rubric.label}:</strong> {rubric.key}</p>
+        <ul>{rubric.criteria.map((criterion) => <li key={criterion}>{criterion}</li>)}</ul>
+      </aside>
+    )
+  }
+  const renderTeacherKey = (answer: ReactNode, explanation: string) => isTeacher ? (
+    <aside className="teacher-answer-key">
+      <b>Kunci Jawaban Guru</b>
+      <div><span className="teacher-option-mark">✓ Kunci Jawaban</span> {answer}</div>
+      <p><strong>Pembahasan:</strong> {explanation}</p>
+    </aside>
+  ) : null
 
   return (
     <main className="uh-page uh-exam-page">
+      {isTeacher && <TeacherPreviewBanner />}
       <header className="uh-exam-header">
         <div><p className="uh-eyebrow">ULANGAN HARIAN · PAKET {attempt.tipeSoal}</p><h1>Kesetimbangan Kimia</h1></div>
         <div className={`uh-timer${remaining < 5 * 60 * 1000 ? ' is-danger' : ''}`} role="timer" aria-label={`Sisa waktu ${timerLabel(remaining)}`}>{timerLabel(remaining)}</div>
       </header>
-      <div className="uh-exam-meta"><span>3 pelanggaran akan mengunci ujian</span><span>Pelanggaran: <b>{attempt.riwayatPelanggaran.length}/3</b></span></div>
+      <div className="uh-exam-meta"><span>{isTeacher ? 'Mode pratinjau — tanpa pencatatan pelanggaran' : '3 pelanggaran akan mengunci ujian'}</span><span>Pelanggaran: <b>{attempt.riwayatPelanggaran.length}/3</b></span></div>
       {notice && <p className="uh-message" role="alert">{notice}</p>}
       {syncMessage && <p className="uh-sync-warning" role="status">{syncMessage}</p>}
       {isRestoringFullscreen && (
@@ -501,29 +544,34 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
         <div className="uh-question-heading"><span>01</span><div><h2 id="uh-q1-title">Pilihan Ganda</h2><p>{richText(packet.q1.stem)}</p></div></div>
         <div className="uh-options">
           {packet.q1.options.map((option, index) => (
-            <label className="uh-option" key={option}><input type="radio" name="q1" checked={attempt.jawaban.q1 === String(index)} onChange={() => updateAnswer('q1', String(index))} /><b>{String.fromCharCode(65 + index)}.</b><span>{richText(option)}</span></label>
+            <label className={`uh-option${isTeacher && index === packet.q1.answer ? ' teacher-correct-option' : ''}`} key={option}><input type="radio" name="q1" checked={attempt.jawaban.q1 === String(index)} onChange={() => updateAnswer('q1', String(index))} /><b>{String.fromCharCode(65 + index)}.</b><span>{richText(option)}</span>{isTeacher && index === packet.q1.answer && <span className="teacher-option-mark">✓ Kunci Jawaban</span>}</label>
           ))}
         </div>
+        {renderTeacherKey(<>{String.fromCharCode(65 + packet.q1.answer)}. {richText(packet.q1.options[packet.q1.answer])}</>, 'Perhatikan fase atau hubungan koefisien pada reaksi; zat murni tidak dimasukkan ke ekspresi kesetimbangan.')}
         {renderTextArea('q1Alasan', `Alasan Jawaban — ${packet.q1.reasonPrompt}`)}
+        {renderEssayRubric('q1Alasan')}
       </section>
 
       <section className="uh-question-card" aria-labelledby="uh-q2-title">
         <div className="uh-question-heading"><span>02</span><div><h2 id="uh-q2-title">Pilihan Ganda</h2><p>{richText(packet.q2.stem)}</p></div></div>
         <div className="uh-options">
           {packet.q2.options.map((option, index) => (
-            <label className="uh-option" key={option}><input type="radio" name="q2" checked={attempt.jawaban.q2 === String(index)} onChange={() => updateAnswer('q2', String(index))} /><b>{String.fromCharCode(65 + index)}.</b><span>{richText(option)}</span></label>
+            <label className={`uh-option${isTeacher && index === packet.q2.answer ? ' teacher-correct-option' : ''}`} key={option}><input type="radio" name="q2" checked={attempt.jawaban.q2 === String(index)} onChange={() => updateAnswer('q2', String(index))} /><b>{String.fromCharCode(65 + index)}.</b><span>{richText(option)}</span>{isTeacher && index === packet.q2.answer && <span className="teacher-option-mark">✓ Kunci Jawaban</span>}</label>
           ))}
         </div>
+        {renderTeacherKey(<>{String.fromCharCode(65 + packet.q2.answer)}. {richText(packet.q2.options[packet.q2.answer])}</>, 'Sesuaikan persamaan target dengan persamaan yang diketahui; pembalikan reaksi membalik K dan perubahan koefisien mempangkatkan K.')}
         {renderTextArea('q2Alasan', `Alasan Jawaban — ${packet.q2.reasonPrompt}`)}
+        {renderEssayRubric('q2Alasan')}
       </section>
 
       <section className="uh-question-card" aria-labelledby="uh-q3-title">
         <div className="uh-question-heading"><span>03</span><div><h2 id="uh-q3-title">Benar atau Salah</h2><p>{richText(packet.q3.stem)}</p></div></div>
         <div className="uh-table-scroll"><table className="uh-table uh-truth-table"><thead><tr><th>Pernyataan</th><th>Benar</th><th>Salah</th></tr></thead><tbody>
           {packet.q3.statements.map((statement, index) => (
-            <tr key={statement}><td>{index + 1}. {richText(statement)}</td>{[true, false].map((value) => <td key={String(value)}><label className="uh-radio-choice"><input type="radio" name={`q3-${index}`} checked={attempt.jawaban[`q3-${index}`] === String(value)} onChange={() => updateAnswer(`q3-${index}`, String(value))} /><span className="uh-visually-hidden">{value ? 'Benar' : 'Salah'} untuk pernyataan {index + 1}</span></label></td>)}</tr>
+            <tr key={statement}><td>{index + 1}. {richText(statement)}</td>{[true, false].map((value) => <td key={String(value)}><label className="uh-radio-choice"><input type="radio" name={`q3-${index}`} checked={attempt.jawaban[`q3-${index}`] === String(value)} onChange={() => updateAnswer(`q3-${index}`, String(value))} /><span className="uh-visually-hidden">{value ? 'Benar' : 'Salah'} untuk pernyataan {index + 1}</span>{isTeacher && value === packet.q3.answers[index] && <span className="teacher-option-mark">✓</span>}</label></td>)}</tr>
           ))}
         </tbody></table></div>
+        {renderTeacherKey(<ul>{packet.q3.answers.map((answer, index) => <li key={index}>{index + 1}. {answer ? 'Benar' : 'Salah'}</li>)}</ul>, 'Pergeseran kesetimbangan mengikuti asas Le Chatelier; nilai K hanya berubah ketika suhu berubah.')}
       </section>
 
       <section className="uh-question-card" aria-labelledby="uh-q4-title">
@@ -532,9 +580,11 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
           {packet.q4.options.map((option, index) => {
             const selected = Array.isArray(attempt.jawaban.q4) ? attempt.jawaban.q4 : []
             const isChecked = selected.includes(String(index))
-            return <label className="uh-option" key={option}><input type="checkbox" checked={isChecked} disabled={!isChecked && selected.length >= 3} onChange={() => updateAnswer('q4', isChecked ? selected.filter((item) => item !== String(index)) : [...selected, String(index)])} /><b>{String.fromCharCode(65 + index)}.</b><span>{richText(option)}</span></label>
+            const isCorrect = packet.q4.answers.includes(index)
+            return <label className={`uh-option${isTeacher && isCorrect ? ' teacher-correct-option' : ''}`} key={option}><input type="checkbox" checked={isChecked} disabled={!isChecked && selected.length >= 3} onChange={() => updateAnswer('q4', isChecked ? selected.filter((item) => item !== String(index)) : [...selected, String(index)])} /><b>{String.fromCharCode(65 + index)}.</b><span>{richText(option)}</span>{isTeacher && isCorrect && <span className="teacher-option-mark">✓ Kunci Jawaban</span>}</label>
           })}
         </div>
+        {renderTeacherKey(<p>{packet.q4.answers.map((answer) => `${String.fromCharCode(65 + answer)}. ${packet.q4.options[answer]}`).join(' · ')}</p>, 'Pilih pernyataan yang sesuai dengan perubahan konsentrasi, tekanan, suhu, atau pengaruh katalis pada kesetimbangan.')}
       </section>
 
       <section className="uh-question-card" aria-labelledby="uh-q5-title">
@@ -543,7 +593,10 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
           {packet.q5.species.map((species) => <tr key={species.formula}><th>{richText(species.formula)}</th>{species.values.map((value, index) => <td key={`${species.formula}-${index}`}>{value.toFixed(2).replace('.', ',')}</td>)}</tr>)}
         </tbody></table></div>
         <ConcentrationChart time={packet.q5.time} species={packet.q5.species} />
-        <div className="uh-essay-list">{packet.q5.prompts.map((prompt, index) => renderTextArea(`q5${String.fromCharCode(97 + index)}`, `${String.fromCharCode(97 + index)}. ${prompt}`, 4))}</div>
+        <div className="uh-essay-list">{packet.q5.prompts.map((prompt, index) => {
+          const key = `q5${String.fromCharCode(97 + index)}`
+          return <div key={key}>{renderTextArea(key, `${String.fromCharCode(97 + index)}. ${prompt}`, 4)}{renderEssayRubric(key)}</div>
+        })}</div>
       </section>
 
       <section className="uh-question-card" aria-labelledby="uh-q6-title">
@@ -555,13 +608,17 @@ function UHPage({ uid, email, accessAllowed, prerequisites }: UHPageProps) {
             return <td key={stage}><input aria-label={`${species}, ${stage}`} type="text" inputMode="decimal" value={typeof attempt.jawaban[key] === 'string' ? attempt.jawaban[key] as string : ''} onChange={updateText(key)} /></td>
           })}</tr>)}
         </tbody></table></div>
+        {renderTeacherKey(<table className="uh-teacher-mrs"><thead><tr><th>Zat</th><th>Mula-mula</th><th>Reaksi</th><th>Setimbang</th></tr></thead><tbody>{packet.q6.species.map((species, index) => <tr key={species}><th>{species}</th><td>{packet.q6.initial[index]}</td><td>{packet.q6.reactionChange[index]}</td><td>{packet.q6.equilibrium[index]}</td></tr>)}</tbody></table>, 'Baris reaksi ditentukan dari koefisien stoikiometri dan derajat reaksi pada soal.')}
         {renderNumberInput('q6b', 'b. Nilai Kc')}
+        {renderTeacherKey(packet.q6.kc, 'Masukkan konsentrasi setimbang ke dalam ekspresi Kc; zat padat dan cairan murni tidak dimasukkan.')}
         {renderNumberInput('q6c', 'c. Nilai Kp')}
+        {renderTeacherKey(packet.q6.kp, 'Gunakan Kp = Kc(RT)^Δng dengan perubahan jumlah mol gas sesuai reaksi.')}
         {renderTextArea('q6d', `d. ${packet.q6.prompts[3]}`, 4)}
+        {renderEssayRubric('q6d')}
       </section>
 
       <footer className="uh-submit-bar">
-        <span>Jawaban tersimpan otomatis di perangkat ini.</span>
+        <span>{isTeacher ? 'Pratinjau guru — jawaban tidak tersimpan.' : 'Jawaban tersimpan otomatis di perangkat ini.'}</span>
         <button className="uh-primary-button" type="button" onClick={submitExam}>Kumpulkan Ujian</button>
       </footer>
       {confirmSubmit && (

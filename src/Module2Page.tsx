@@ -2,9 +2,37 @@ import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'r
 import { isModule2Passed, MODULE2_PASS_MARK, type Module2Progress } from './module2Progress'
 
 type Module2PageProps = {
+  isTeacher: boolean
   progress: Module2Progress
   progressError: string
   onProgressChange: (progress: Module2Progress) => void
+}
+
+function teacherExplanation(questionId: string) {
+  if (questionId.startsWith('rx')) return 'Gunakan fase zat untuk menentukan jenis kesetimbangan dan susun ekspresi K berdasarkan koefisien reaksi.'
+  if (questionId.startsWith('activity2')) return 'Substitusikan data setimbang ke dalam ekspresi K yang sesuai untuk reaksi tersebut.'
+  if (questionId.startsWith('activity3')) return 'Sesuaikan reaksi target dengan membalik atau mengalikan koefisien, lalu terapkan aturan perubahan nilai K.'
+  if (questionId.startsWith('activity4') || questionId.startsWith('activity5')) return 'Gunakan perbandingan koefisien pada tabel MRS; hitung tetapan dari konsentrasi atau tekanan pada keadaan setimbang.'
+  return 'Kc berbasis konsentrasi, Kp berbasis tekanan parsial, dan Δn adalah koefisien gas produk dikurangi reaktan.'
+}
+
+function TeacherAnswerKey({
+  isTeacher,
+  answer,
+  explanation,
+}: {
+  isTeacher: boolean
+  answer: string
+  explanation: string
+}) {
+  if (!isTeacher) return null
+  return (
+    <aside className="teacher-answer-key">
+      <b>Kunci Jawaban Guru</b>
+      <p><span className="teacher-option-mark">✓ Kunci Jawaban</span> {answer}</p>
+      <p><strong>Pembahasan:</strong> {explanation}</p>
+    </aside>
+  )
 }
 
 type AssessmentItem = {
@@ -134,16 +162,19 @@ function MRSInputTable({
   values,
   onValueChange,
   results,
+  isTeacher,
 }: {
   id: string
   species: string[]
   values: Record<string, string>
   onValueChange: (key: string, value: string) => void
   results: Record<string, boolean> | null
+  isTeacher: boolean
 }) {
   const stages = ['Mula-mula', 'Reaksi', 'Setimbang']
 
   return (
+    <>
     <div className="m2-table-scroll">
       <table className="m2-table m2-input-table">
         <caption>Tabel MRS interaktif — isi mol setiap zat</caption>
@@ -174,6 +205,20 @@ function MRSInputTable({
         </tbody>
       </table>
     </div>
+    {isTeacher && (
+      <aside className="teacher-answer-key">
+        <b>Kunci Jawaban Guru</b>
+        <div className="m2-teacher-key-grid">
+          {stages.flatMap((stage) => species.map((name) => {
+            const key = `${id}-${stage}-${name}`
+            const expected = assessmentItems.find((item) => item.id === key)?.expected
+            return <span key={key}>{stage}, {name}: <strong>{expected === undefined ? '—' : expected}</strong></span>
+          }))}
+        </div>
+        <p><strong>Pembahasan:</strong> Perubahan mol mengikuti koefisien stoikiometri pada reaksi; nilai setimbang diperoleh dari mol awal ditambah perubahan.</p>
+      </aside>
+    )}
+    </>
   )
 }
 
@@ -247,7 +292,7 @@ function PracticeActivity({
   )
 }
 
-function Module2Page({ progress, progressError, onProgressChange }: Module2PageProps) {
+function Module2Page({ isTeacher, progress, progressError, onProgressChange }: Module2PageProps) {
   const [activeTab, setActiveTab] = useState<'bahan' | 'latihan'>('bahan')
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const [openSolutions, setOpenSolutions] = useState<Record<string, boolean>>({})
@@ -257,7 +302,7 @@ function Module2Page({ progress, progressError, onProgressChange }: Module2PageP
   const readingEndRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (activeTab !== 'bahan' || progress.isBacaanSelesai) return
+    if (activeTab !== 'bahan' || progress.isBacaanSelesai || isTeacher) return
     const marker = readingEndRef.current
     if (!marker) return
 
@@ -274,7 +319,7 @@ function Module2Page({ progress, progressError, onProgressChange }: Module2PageP
       window.removeEventListener('scroll', checkReadingPosition)
       window.removeEventListener('resize', checkReadingPosition)
     }
-  }, [activeTab, progress.isBacaanSelesai])
+  }, [activeTab, isTeacher, progress.isBacaanSelesai])
 
   function setAnswer(id: string, value: string) {
     setAnswers((current) => ({ ...current, [id]: value }))
@@ -320,6 +365,7 @@ function Module2Page({ progress, progressError, onProgressChange }: Module2PageP
     <div className="m2-graded-field">
       <AnswerField id={`answer-${id}`} label={label} value={answers[id] ?? ''} onChange={(value) => setAnswer(id, value)} />
       <GradeMark correct={answerResults?.[id]} />
+      <TeacherAnswerKey isTeacher={isTeacher} answer={answerLabel(id)} explanation={answerExplanation(id)} />
     </div>
   )
   const choiceField = (id: string, label: string, options: ChoiceOption[]) => (
@@ -328,15 +374,28 @@ function Module2Page({ progress, progressError, onProgressChange }: Module2PageP
         <span>{label}</span>
         <select id={`answer-${id}`} value={answers[id] ?? ''} onChange={(event) => setAnswer(id, event.target.value)}>
           <option value="">Pilih jawaban</option>
-          {options.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}
+          {options.map((option) => <option value={option.value} key={option.value}>{isTeacher && option.value === String(assessmentItems.find((item) => item.id === id)?.expected) ? `✓ Kunci Jawaban · ${option.label}` : option.label}</option>)}
         </select>
       </label>
       <GradeMark correct={answerResults?.[id]} />
+      <TeacherAnswerKey isTeacher={isTeacher} answer={answerLabel(id, options)} explanation={answerExplanation(id)} />
     </div>
   )
   const mrsTable = (id: string, species: string[]) => (
-    <MRSInputTable id={id} species={species} values={answers} onValueChange={setAnswer} results={answerResults} />
+    <MRSInputTable id={id} species={species} values={answers} onValueChange={setAnswer} results={answerResults} isTeacher={isTeacher} />
   )
+
+  function answerLabel(id: string, options?: ChoiceOption[]) {
+  const expected = assessmentItems.find((item) => item.id === id)?.expected
+  if (expected === undefined) return '—'
+  const choice = options?.find((option) => option.value === String(expected))
+  return choice?.label ?? (typeof expected === 'number' ? String(Number(expected.toPrecision(5))) : String(expected))
+  }
+
+  function answerExplanation(id: string) {
+  const item = assessmentItems.find((assessmentItem) => assessmentItem.id === id)
+  return item ? teacherExplanation(item.questionId) : 'Gunakan konsep kesetimbangan dan data yang tersedia pada soal.'
+  }
 
   const reactions = [
     { id: 'rx1', label: '1. H₂(g) + Cl₂(g) ⇌ 2HCl(g)' },
@@ -580,7 +639,7 @@ function Module2Page({ progress, progressError, onProgressChange }: Module2PageP
               <h2 id="reading-confirm-title">{progress.isBacaanSelesai ? 'Selesai Dibaca ✓' : 'Sudah selesai membaca?'}</h2>
               <p>{progress.isBacaanSelesai ? 'Status membaca materi Modul 2 tersimpan.' : 'Gulir sampai akhir bahan bacaan, lalu konfirmasikan bahwa kamu sudah memahami materi.'}</p>
             </div>
-            <button className="button button-primary" type="button" onClick={markReadingComplete} disabled={!readingEndReached || progress.isBacaanSelesai}>
+            <button className="button button-primary" type="button" onClick={markReadingComplete} disabled={(!readingEndReached && !isTeacher) || progress.isBacaanSelesai}>
               Saya Sudah Membaca &amp; Memahami Materi
             </button>
           </section>
@@ -766,14 +825,14 @@ function Module2Page({ progress, progressError, onProgressChange }: Module2PageP
       <section className="m2-module-progress" aria-labelledby="module2-progress-title">
         <div>
           <span className="m2-eyebrow">PROGRES MODUL 2</span>
-          <h2 id="module2-progress-title">Syarat untuk membuka Modul 3</h2>
+          <h2 id="module2-progress-title">{isTeacher ? 'Akses guru: Modul 3 tersedia' : 'Syarat untuk membuka Modul 3'}</h2>
           <ul>
             <li className={progress.isBacaanSelesai ? 'is-complete' : ''}>{progress.isBacaanSelesai ? '✓' : '○'} Bagian 1: Bahan Bacaan selesai</li>
             <li className={progress.isLatihanLulus ? 'is-complete' : ''}>{progress.isLatihanLulus ? '✓' : '○'} Bagian 2: skor minimal {MODULE2_PASS_MARK}%{progress.skorLatihan !== null ? ` (skor ${progress.skorLatihan}%)` : ''}</li>
           </ul>
           {progressError && <p className="m2-progress-error" role="alert">{progressError}</p>}
         </div>
-        {progress.isModul2Lulus ? (
+        {progress.isModul2Lulus || isTeacher ? (
           <a className="button button-primary" href="#modul-3">Lanjut ke Modul 3 <span aria-hidden="true">→</span></a>
         ) : (
           <button className="button button-primary m2-locked-button" type="button" disabled title="Selesaikan kedua syarat Modul 2 terlebih dahulu">
