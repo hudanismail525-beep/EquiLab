@@ -472,7 +472,13 @@ function App() {
         mode={getAuthPageMode(window.location.hash) ?? 'login'}
         onAuthenticated={() => {
           if (getAuthPageMode(window.location.hash)) {
-            window.location.hash = '#beranda'
+            setPretestAnswers({})
+            setActivePretestIndex(0)
+            setIsPretestAnswerChecked(false)
+            setPretestSubmitted(false)
+            window.location.hash = isTeacherEmail(firebaseAuth?.currentUser?.email)
+              ? '#beranda'
+              : '#pretest'
           }
         }}
       />
@@ -830,6 +836,7 @@ function App() {
                   onClick={() => {
                     if (activePretestIndex === pretestQuestions.length - 1) {
                       setPretestSubmitted(true)
+                      if (!isTeacher) window.location.hash = '#beranda'
                     } else {
                       setActivePretestIndex((index) => index + 1)
                       setIsPretestAnswerChecked(false)
