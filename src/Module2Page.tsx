@@ -427,8 +427,8 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
       <div className="page-heading module2-heading">
         <a className="back-link" href="#beranda"><span aria-hidden="true">←</span> Beranda</a>
         <div className="section-kicker">MODUL 2 <span className="kicker-line" /></div>
-        <h1>Tetapan Kesetimbangan</h1>
-        <p>Pelajari tetapan kesetimbangan, hubungan K<sub>c</sub> dan K<sub>p</sub>, serta derajat disosiasi melalui bahan bacaan dan latihan interaktif.</p>
+        <h1>Hukum Kesetimbangan</h1>
+        <p>Pelajari hukum aksi massa, tetapan kesetimbangan K<sub>c</sub> dan K<sub>p</sub>, serta makna nilainya melalui bahan bacaan dan latihan interaktif.</p>
       </div>
 
       <nav className="m2-tabs" aria-label="Bagian Modul 2">

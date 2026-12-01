@@ -120,21 +120,22 @@ const learningSections = [
 
 const futureModules = [
   {
+    number: '01',
+    title: 'Konsep Kesetimbangan',
+    detail: 'Kenali reaksi bolak-balik, kesetimbangan dinamis, dan ciri-ciri sistem yang setimbang.',
+    href: '#modul-1',
+  },
+  {
     number: '02',
-    title: 'Tetapan Kesetimbangan (Kc dan Kp)',
-    detail: 'Ekspresi dan perhitungan Kc/Kp, hubungan Kc dan Kp, serta makna nilai K.',
+    title: 'Hukum Kesetimbangan',
+    detail: 'Pelajari hukum aksi massa, tetapan Kc dan Kp, serta makna nilai tetapan kesetimbangan.',
     href: '#modul-2',
   },
   {
     number: '03',
-    title: 'Pergeseran kesetimbangan',
+    title: 'Pergeseran Kesetimbangan',
     detail: 'Asas Le Chatelier, faktor yang menggeser kesetimbangan, dan penerapannya.',
     href: '#modul-3',
-  },
-  {
-    number: '04',
-    title: 'Pergeseran kesetimbangan',
-    detail: 'Asas Le Chatelier dan penerapannya pada reaksi kimia.',
   },
 ]
 
@@ -645,8 +646,8 @@ function App() {
           <div className="page-heading">
             <a className="back-link" href="#beranda"><span aria-hidden="true">←</span> Beranda</a>
             <div className="section-kicker">PETA BELAJAR <span className="kicker-line" /></div>
-            <h1>Rencana materi <span>selanjutnya</span></h1>
-            <p>Pilih modul yang tersedia untuk mulai belajar. Modul lainnya akan dibuka bertahap.</p>
+            <h1>Tiga topik <span>kesetimbangan.</span></h1>
+            <p>Mulai dari konsep kesetimbangan, lanjutkan ke hukumnya, lalu pelajari bagaimana posisinya dapat bergeser.</p>
           </div>
           <div className="roadmap-grid">
             {futureModules.map((module) => {
@@ -867,44 +868,77 @@ function App() {
             </div>
           </div>
 
-          <aside className="formula-sheet" aria-label="Catatan konsep mol pada persamaan reaksi">
-            <div className="sheet-heading">
-              <span className="sheet-icon" aria-hidden="true">∑</span>
-              <span><b>CATATAN LAB</b><small>Reaksi pembentukan amonia</small></span>
-              <span className="sheet-index">01 / 04</span>
-            </div>
-            <div className="sheet-equation" aria-label="N dua gas ditambah tiga H dua gas setimbang dengan dua NH tiga gas">
-              <span>
-                N<sub>2</sub>(g) + 3H<sub>2</sub>(g) <span className="equation-arrow">⇌</span> 2NH<sub>3</sub>(g)
-              </span>
-            </div>
-            <div className="sheet-divider" />
-            <div className="mol-note">
-              <span className="mol-mark">mol</span>
-              <div>
-                <b>Koefisien menunjukkan perbandingan mol</b>
-                <p>1 mol N<sub>2</sub> bereaksi dengan 3 mol H<sub>2</sub> membentuk 2 mol NH<sub>3</sub>.</p>
+          <div className="hero-artwork">
+            <span className="hero-floating-label hero-label-forward"><i aria-hidden="true" /> Reaksi maju</span>
+            <aside className="formula-sheet" aria-label="Catatan konsep mol pada persamaan reaksi">
+              <div className="sheet-heading">
+                <span className="sheet-icon" aria-hidden="true">⇌</span>
+                <span><b>CATATAN LAB</b><small>Reaksi pembentukan amonia</small></span>
+                <span className="sheet-index">01 / 04</span>
               </div>
-            </div>
-            <div className="sheet-footnote"><span className="forward-key">→ reaksi maju</span><span className="reverse-key">← reaksi balik</span></div>
-          </aside>
+              <div className="sheet-equation" aria-label="N dua gas ditambah tiga H dua gas setimbang dengan dua NH tiga gas">
+                <span>
+                  N<sub>2</sub>(g) + 3H<sub>2</sub>(g) <span className="equation-arrow">⇌</span> 2NH<sub>3</sub>(g)
+                </span>
+              </div>
+              <div className="sheet-divider" />
+              <div className="mol-note">
+                <span className="mol-mark">mol</span>
+                <div>
+                  <b>Koefisien menunjukkan perbandingan mol</b>
+                  <p>1 mol N<sub>2</sub> bereaksi dengan 3 mol H<sub>2</sub> membentuk 2 mol NH<sub>3</sub>.</p>
+                </div>
+              </div>
+            </aside>
+            <span className="hero-floating-label hero-label-reverse"><i aria-hidden="true" /> Reaksi balik</span>
+          </div>
+        </section>
+
+        <section className="feature-section" aria-labelledby="feature-title">
+          <div className="feature-intro">
+            <p className="section-kicker">BELAJAR KIMIA LEBIH TERARAH <span className="kicker-line" /></p>
+            <h2 id="feature-title">Konsep sulit, dijelaskan <span>selangkah demi selangkah.</span></h2>
+          </div>
+          <div className="feature-grid">
+            <article className="feature-card">
+              <span className="feature-icon feature-icon-violet" aria-hidden="true">▤</span>
+              <h3>Materi terstruktur</h3>
+              <p>Pelajari konsep dari dasar hingga penerapan, dengan urutan yang mudah diikuti.</p>
+            </article>
+            <article className="feature-card">
+              <span className="feature-icon feature-icon-yellow" aria-hidden="true">⇌</span>
+              <h3>Visual konsep kimia</h3>
+              <p>Gunakan persamaan dan ilustrasi untuk memahami apa yang terjadi di dalam reaksi.</p>
+            </article>
+            <article className="feature-card">
+              <span className="feature-icon feature-icon-coral" aria-hidden="true">✓</span>
+              <h3>Latihan dengan umpan balik</h3>
+              <p>Uji pemahaman, lihat pembahasan, dan kenali bagian yang perlu dipelajari lagi.</p>
+            </article>
+            <article className="feature-card">
+              <span className="feature-icon feature-icon-blue" aria-hidden="true">↗</span>
+              <h3>Progres yang jelas</h3>
+              <p>Pantau penyelesaian materi dan ketahui langkah belajar yang bisa diambil berikutnya.</p>
+            </article>
+          </div>
         </section>
 
         <section className="module-section" id="modul-1" aria-labelledby="module-title">
           <div className="section-heading">
             <div>
               <div className="section-kicker">MATERI YANG TERSEDIA <span className="kicker-line" /></div>
-              <h2 id="module-title">Mulai dari <span>fenomena reaksi.</span></h2>
-              <p>Pelajari satu konsep secara bertahap, dengan istilah dan rumus yang dekat dengan materi kimia.</p>
+              <h2 id="module-title">Jelajahi <span>materi belajar.</span></h2>
+              <p>Pilih materi sesuai progresmu. Setiap modul membantumu memahami satu bagian kesetimbangan kimia.</p>
             </div>
             <span className="availability available"><i aria-hidden="true" /> SIAP DIPELAJARI</span>
           </div>
 
+          <div className="module-catalog-grid">
           <article className="module-card">
             <div className="module-number" aria-hidden="true">01</div>
             <div className="module-content">
-              <div className="module-meta"><span>PERTEMUAN 1</span><span className="meta-separator">·</span><span>FENOMENA REAKSI KESETIMBANGAN</span></div>
-              <h3>Memahami reaksi yang terus berlangsung</h3>
+              <div className="module-meta"><span>MODUL 1</span><span className="meta-separator">·</span><span>KONSEP KESETIMBANGAN</span></div>
+              <h3>Konsep Kesetimbangan</h3>
               <p>
                 Kenali reaksi bolak-balik dan keadaan dinamisnya. Perhatikan bahwa pada kesetimbangan, laju reaksi sama sementara konsentrasi tiap zat relatif tetap—nilainya tidak harus sama.
               </p>
@@ -920,8 +954,8 @@ function App() {
           <article className={`module-card module2-home-card${module2Unlocked ? '' : ' is-locked'}`}>
             <div className="module-number" aria-hidden="true">02{module2Unlocked ? '' : ' 🔒'}</div>
             <div className="module-content">
-              <div className="module-meta"><span>MODUL 2</span><span className="meta-separator">·</span><span>TETAPAN KESETIMBANGAN</span></div>
-              <h3>Tetapan Kesetimbangan (Kc dan Kp)</h3>
+              <div className="module-meta"><span>MODUL 2</span><span className="meta-separator">·</span><span>HUKUM KESETIMBANGAN</span></div>
+              <h3>Hukum Kesetimbangan</h3>
               <p>
                 Menuliskan dan menghitung Kc dan Kp, menghubungkan Kc dan Kp, serta menafsirkan nilai K.
               </p>
@@ -972,7 +1006,32 @@ function App() {
               <small>{uhAccessAllowed ? 'SIAP DIKERJAKAN' : 'WAJIB LULUS'}</small>
             </div>
           </article>
+          </div>
+        </section>
 
+        <section className="learning-journey" aria-labelledby="journey-title">
+          <div className="journey-copy">
+            <p className="section-kicker">ALUR BELAJAR <span className="kicker-line" /></p>
+            <h2 id="journey-title">Dari memahami konsep hingga siap <span>mengerjakan soal.</span></h2>
+            <p>Belajar dengan urutan yang jelas membuat setiap tahap terasa lebih ringan. Kamu bisa kembali ke materi kapan saja untuk menguatkan pemahaman.</p>
+            <a className="button button-primary" href="#bagian-belajar">Lihat bagian Modul 1 <span aria-hidden="true">→</span></a>
+          </div>
+          <ol className="journey-steps">
+            <li><span className="journey-step-number">01</span><div><h3>Kenali konsepnya</h3><p>Mulai dari bacaan ringkas dan contoh persamaan reaksi.</p></div></li>
+            <li><span className="journey-step-number">02</span><div><h3>Coba latihan</h3><p>Terapkan pemahaman melalui pertanyaan dan aktivitas.</p></div></li>
+            <li><span className="journey-step-number">03</span><div><h3>Lihat progresmu</h3><p>Selesaikan tahap belajar berikutnya sesuai hasil latihan.</p></div></li>
+          </ol>
+        </section>
+
+        <section className="home-cta" aria-labelledby="home-cta-title">
+          <span className="cta-decoration cta-decoration-one" aria-hidden="true">✳</span>
+          <span className="cta-decoration cta-decoration-two" aria-hidden="true">✦</span>
+          <div>
+            <p className="section-kicker">SIAP MULAI? <span className="kicker-line" /></p>
+            <h2 id="home-cta-title">Satu konsep hari ini, lebih dekat ke paham.</h2>
+            <p>Pilih langkah berikutnya dan lanjutkan perjalanan belajarmu di EquiLab.</p>
+          </div>
+          <a className="button button-primary" href="#pretest">Lanjutkan belajar <span aria-hidden="true">→</span></a>
         </section>
       </main>
       )}
