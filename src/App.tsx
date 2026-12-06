@@ -913,6 +913,41 @@ function App() {
       ) : (
       <main>
         <section className="hero-section" aria-labelledby="hero-title">
+          <svg className="molecular-background" viewBox="0 0 1200 520" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+            <g className="molecule molecule-drift-one">
+              <path d="M72 99 111 75 153 94 174 133 145 167 103 155 72 99Z M111 75 119 39 M174 133 209 148" />
+              <circle className="atom" cx="72" cy="99" r="4" /><circle className="atom atom-gold" cx="111" cy="75" r="5" />
+              <circle className="atom" cx="153" cy="94" r="3.5" /><circle className="atom" cx="174" cy="133" r="4.5" />
+              <circle className="atom atom-gold" cx="145" cy="167" r="3" /><circle className="atom" cx="103" cy="155" r="4" />
+              <circle className="atom" cx="119" cy="39" r="2.5" /><circle className="atom atom-gold" cx="209" cy="148" r="2.5" />
+            </g>
+            <g className="molecule molecule-drift-two">
+              <path d="M958 73 1000 91 1022 130 1066 139 1080 179 1044 204 1000 188 977 151 1022 130 M1066 139 1103 113" />
+              <circle className="atom atom-gold" cx="958" cy="73" r="4" /><circle className="atom" cx="1000" cy="91" r="3" />
+              <circle className="atom" cx="1022" cy="130" r="5" /><circle className="atom atom-gold" cx="1066" cy="139" r="3.5" />
+              <circle className="atom" cx="1080" cy="179" r="4" /><circle className="atom" cx="1044" cy="204" r="2.5" />
+              <circle className="atom atom-gold" cx="1000" cy="188" r="4" /><circle className="atom" cx="977" cy="151" r="3" />
+              <circle className="atom" cx="1103" cy="113" r="2.5" />
+            </g>
+            <g className="molecule molecule-drift-three mobile-sparse">
+              <path d="M104 373 143 351 181 370 196 408 168 439 127 429 104 373Z M143 351 152 318 M196 408 232 423" />
+              <circle className="atom" cx="104" cy="373" r="3.5" /><circle className="atom atom-gold" cx="143" cy="351" r="4.5" />
+              <circle className="atom" cx="181" cy="370" r="3" /><circle className="atom" cx="196" cy="408" r="4" />
+              <circle className="atom atom-gold" cx="168" cy="439" r="3" /><circle className="atom" cx="127" cy="429" r="3.5" />
+              <circle className="atom" cx="152" cy="318" r="2.5" /><circle className="atom atom-gold" cx="232" cy="423" r="2.5" />
+            </g>
+            <g className="molecule molecule-drift-four mobile-sparse">
+              <path d="M952 364 990 344 1028 365 1044 402 1016 434 976 425 952 364Z M990 344 1000 311 M1044 402 1080 415" />
+              <circle className="atom atom-gold" cx="952" cy="364" r="4" /><circle className="atom" cx="990" cy="344" r="3" />
+              <circle className="atom" cx="1028" cy="365" r="4.5" /><circle className="atom atom-gold" cx="1044" cy="402" r="3" />
+              <circle className="atom" cx="1016" cy="434" r="3.5" /><circle className="atom" cx="976" cy="425" r="2.5" />
+              <circle className="atom" cx="1000" cy="311" r="2.5" /><circle className="atom atom-gold" cx="1080" cy="415" r="2.5" />
+            </g>
+            <circle className="background-particle particle-one" cx="280" cy="91" r="2" />
+            <circle className="background-particle particle-two" cx="865" cy="262" r="2.5" />
+            <circle className="background-particle particle-three" cx="325" cy="455" r="1.8" />
+            <circle className="background-particle particle-four mobile-sparse" cx="830" cy="448" r="2" />
+          </svg>
           <div className="hero-copy">
             <div className="eyebrow"><span className="eyebrow-dot" /> LEMBAR BELAJAR KIMIA <span className="eyebrow-line" /> KELAS XI</div>
             <h1 id="hero-title">Kesetimbangan: <span>diam terlihat,</span> terus bereaksi.</h1>

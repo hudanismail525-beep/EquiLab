@@ -787,10 +787,54 @@
 
 .hero-section {
   position: relative;
+  isolation: isolate;
   min-height: 510px;
   grid-template-columns: 1.05fr .95fr;
   gap: clamp(35px, 6vw, 82px);
   padding: 66px 0 72px;
+}
+
+.molecular-background {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: .58;
+}
+
+.molecular-background path {
+  fill: none;
+  stroke: #18213b;
+  stroke-width: 1.15;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .2;
+}
+
+.molecular-background .atom,
+.molecular-background .background-particle { fill: #18213b; opacity: .24; }
+.molecular-background .atom-gold { fill: #b38732; opacity: .36; }
+.molecular-background .molecule { transform-box: fill-box; transform-origin: center; animation: molecular-drift 24s ease-in-out infinite; }
+.molecular-background .molecule-drift-two { animation-delay: -8s; animation-duration: 21s; }
+.molecular-background .molecule-drift-three { animation-delay: -13s; animation-duration: 23s; }
+.molecular-background .molecule-drift-four { animation-delay: -5s; animation-duration: 20s; }
+.molecular-background .background-particle { transform-box: fill-box; transform-origin: center; animation: particle-drift 18s ease-in-out infinite; }
+.molecular-background .particle-two { animation-delay: -6s; animation-duration: 22s; }
+.molecular-background .particle-three { animation-delay: -12s; animation-duration: 20s; }
+.molecular-background .particle-four { animation-delay: -4s; animation-duration: 24s; }
+.hero-section > :not(.molecular-background) { position: relative; z-index: 1; }
+
+@keyframes molecular-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(4px, -5px, 0); }
+}
+
+@keyframes particle-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -7px, 0); }
 }
 
 .hero-copy h1,
@@ -1019,6 +1063,8 @@
 @media (max-width: 600px) {
   .topbar { min-height: 66px; }
   .hero-section { padding: 39px 0 46px; }
+  .molecular-background { opacity: .42; }
+  .molecular-background .mobile-sparse { display: none; }
   .hero-copy h1 { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(39px, 10.5vw, 52px); }
   .hero-artwork { min-height: 300px; margin: 0 5px; }
   .formula-sheet { width: min(100%, 410px); transform: rotate(-1deg); }
