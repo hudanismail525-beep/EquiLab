@@ -882,8 +882,8 @@
 .hero-copy h1 {
   max-width: 600px;
   margin-top: 21px;
-  font-size: clamp(45px, 5.2vw, 66px);
-  line-height: 1.05;
+  font-size: clamp(38px, 4.4vw, 55px);
+  line-height: 1.02;
   letter-spacing: -2.2px;
 }
 
@@ -1088,6 +1088,7 @@
 
 @media (max-width: 800px) {
   .hero-section { gap: 25px; }
+  .hero-copy h1 { font-size: clamp(38px, 4.5vw, 42px); }
   .module-catalog-grid { gap: 12px; }
   .module-card { min-height: 370px; padding: 14px; }
   .module-equation { min-height: 125px; }
@@ -1281,7 +1282,7 @@
   }
 
   .hero-section { gap: 28px; padding: 42px 0; }
-  .hero-copy h1 { font-size: clamp(32px, 8.5vw, 52px); letter-spacing: -1.5px; }
+  .hero-copy h1 { font-size: clamp(27px, 7.1vw, 44px); letter-spacing: -1.5px; }
   .feature-grid { gap: 12px; }
   .feature-card { min-height: 0; }
   .module-catalog-grid { gap: 14px; }

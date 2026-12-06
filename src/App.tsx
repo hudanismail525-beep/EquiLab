@@ -950,7 +950,7 @@ function App() {
           </svg>
           <div className="hero-copy">
             <div className="eyebrow"><span className="eyebrow-dot" /> LEMBAR BELAJAR KIMIA <span className="eyebrow-line" /> KELAS XI</div>
-            <h1 id="hero-title">Kesetimbangan: <span>diam terlihat,</span> terus bereaksi.</h1>
+            <h1 id="hero-title">KESETIMBANGAN:<br /><span>DIAM TERLIHAT,</span><br />TERUS BEREAKSI.</h1>
             <p className="hero-audience">Untuk siswa kelas XI SMA yang sedang mempelajari kesetimbangan kimia.</p>
             <p className="hero-description">
               Amati bagaimana reaksi maju dan balik berlangsung bersamaan. Mulai dari mengenali jenis reaksi hingga memahami mengapa konsentrasi tetap bukan berarti reaksi berhenti.
