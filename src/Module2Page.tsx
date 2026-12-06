@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { isModule2Passed, MODULE2_PASS_MARK, type Module2Progress } from './module2Progress'
+import EquilibriumCalculator from './EquilibriumCalculator'
 
 type Module2PageProps = {
   isTeacher: boolean
@@ -527,6 +528,8 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
                 </div>
               </div>
             </LessonCard>
+
+            <EquilibriumCalculator />
 
             <LessonCard number="03" title="Aturan Mengubah Reaksi dan Nilai K">
               <p>Jika persamaan reaksi dimodifikasi, nilai K-nya juga berubah mengikuti aturan berikut:</p>

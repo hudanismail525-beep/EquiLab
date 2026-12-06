@@ -361,6 +361,39 @@
 .module2-practice-result p { margin: 0; font-size: 13px; font-weight: 700; }
 .button-module2-reset { min-height: 38px; padding: 0 12px; border: 0; border-radius: 8px; color: #fff; background: #6d28d9; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; }
 .button-module2-reset:hover { background: #5b21b6; }
+.m2-calculator { grid-column: 1 / -1; min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--paper); box-shadow: 0 3px 10px #0f172a06; }
+.m2-calc-heading { margin-bottom: 16px; }
+.m2-calc-heading h2 { margin: 7px 0 5px; color: #181e4b; font-size: 19px; line-height: 1.4; }
+.m2-calc-heading p { max-width: 680px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
+.m2-calc-tabs { display: inline-flex; gap: 4px; margin-bottom: 16px; padding: 4px; border: 1px solid var(--border); border-radius: 9px; background: #f8f9fc; }
+.m2-calc-tabs button { min-height: 38px; padding: 0 13px; border: 1px solid transparent; border-radius: 6px; color: #475569; background: transparent; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; }
+.m2-calc-tabs button.active { border-color: #e8c66d; color: #fff; background: #181e4b; }
+.m2-calc-form { display: grid; gap: 12px; }
+.m2-calc-reaction-fields, .m2-calc-input-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.m2-calc-field { min-width: 0; display: grid; gap: 6px; color: #334155; font-size: 12px; font-weight: 700; }
+.m2-calc-field small { color: #64748b; font-size: 10px; font-weight: 600; }
+.m2-calc-field input, .m2-calc-field select { width: 100%; min-width: 0; min-height: 42px; padding: 9px 11px; border: 1px solid #dfe3eb; border-radius: 8px; color: #181e4b; background: #fff; font: inherit; font-size: 13px; }
+.m2-calc-field input:focus, .m2-calc-field select:focus { border-color: #b38732; outline: 3px solid #b3873226; }
+.m2-calc-inputs { min-width: 0; margin: 0; padding: 13px; border: 1px solid var(--border); border-radius: 9px; }
+.m2-calc-inputs legend { padding: 0 5px; color: #181e4b; font-size: 12px; font-weight: 750; }
+.m2-calc-input-unit { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.m2-calc-input-unit > span { min-width: 45px; color: #64748b; font-size: 11px; font-weight: 600; }
+.m2-calc-note { margin: 0; color: #64748b; font-size: 11px; line-height: 1.55; }
+.m2-calc-submit { width: fit-content; min-height: 42px; margin-top: 2px; }
+.m2-calc-submit:disabled { cursor: not-allowed; opacity: .5; transform: none; }
+.m2-calc-error { margin: 0; padding: 10px 12px; border: 1px solid #f2d394; border-radius: 8px; color: #704b0b; background: #fffaf0; font-size: 12px; line-height: 1.55; }
+.m2-calc-result { margin-top: 18px; padding: 16px; border: 1px solid #d9e3df; border-radius: 10px; color: #334155; background: #fbfdfb; }
+.m2-calc-result h3 { margin: 0 0 12px; color: #181e4b; font-size: 15px; }
+.m2-calc-steps { display: grid; gap: 12px; margin: 0; padding-left: 22px; font-size: 12px; line-height: 1.65; }
+.m2-calc-steps li { min-width: 0; padding-left: 3px; }
+.m2-calc-steps li > b { color: #334155; }
+.m2-calc-steps li > p { margin: 3px 0 0; overflow-wrap: anywhere; }
+.m2-calc-fraction { width: fit-content; max-width: 100%; display: grid; justify-items: center; overflow-x: auto; margin: 5px 0; color: #181e4b; font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+.m2-calc-fraction > span:first-child { padding: 0 8px 4px; border-bottom: 1px solid #667085; }
+.m2-calc-fraction > span:last-child { padding: 4px 8px 0; }
+.m2-calc-working { color: #181e4b; font-family: var(--mono); font-weight: 700; }
+.m2-calc-final { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid #e1e8e4; color: #181e4b; font-size: 16px; }
+.m2-calc-meaning { margin: 6px 0 0; color: #475569; font-size: 12px; line-height: 1.6; }
 .module3-page { max-width: 920px; }
 .module3-overall-status { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -5px 0 16px; padding: 12px 14px; border: 1px solid #ddd6fe; border-radius: 10px; color: #312e81; background: #faf8ff; font-size: 12px; }
 .module3-overall-status span { color: #64748b; }
