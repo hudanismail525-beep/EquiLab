@@ -12,6 +12,7 @@ import { emptyModule2Progress, isModule2Passed, readModule2Progress, saveModule2
 import { emptyUHPrerequisites, MODULE1_PASS_MARK, readUHPrerequisites, saveUHPrerequisites, type UHPrerequisites } from './uhProgress'
 import { isTeacherEmail } from './config/teacherAccess'
 import { syncStudentProgress, type StudentProgressUpdate } from './studentProgress'
+import { clearRandomizedExercise, createRandomizedExerciseLayout, isPermutation, readRandomizedExercise, saveRandomizedExercise, type RandomizedExerciseAttempt } from './randomizedExercise'
 import TeacherPanelPage from './TeacherPanelPage'
 import './App.css'
 
@@ -217,6 +218,36 @@ const pretestQuestions = [
   },
 ]
 
+const pretestQuestionIds = pretestQuestions.map((question) => question.id)
+const pretestOptionIds = Object.fromEntries(pretestQuestions.map((question) => [
+  question.id,
+  question.options.map((_, index) => String(index)),
+]))
+
+function makePretestAttempt(saved: RandomizedExerciseAttempt | null): RandomizedExerciseAttempt {
+  const generated = createRandomizedExerciseLayout(pretestQuestionIds, pretestOptionIds)
+  const answers = Object.fromEntries(Object.entries(saved?.answers ?? {}).flatMap(([questionId, value]) => {
+    const question = pretestQuestions.find((item) => item.id === questionId)
+    if (!question || typeof value !== 'object' || value === null) return []
+    const answer = (value as { answer?: unknown }).answer
+    if (typeof answer !== 'number' || !Number.isInteger(answer) || answer < 0 || answer >= question.options.length) return []
+    return [[questionId, { answer, questionVersion: question.questionVersion }]]
+  }))
+  const savedOptions = saved?.optionOrders ?? {}
+  const optionOrders = Object.fromEntries(Object.entries(pretestOptionIds).map(([questionId, ids]) => [
+    questionId,
+    isPermutation(savedOptions[questionId], ids) ? savedOptions[questionId] : generated.optionOrders[questionId],
+  ]))
+  return {
+    questionOrder: isPermutation(saved?.questionOrder, pretestQuestionIds) ? saved.questionOrder : generated.questionOrder,
+    optionOrders,
+    answers,
+    activeIndex: typeof saved?.activeIndex === 'number' ? Math.min(Math.max(0, saved.activeIndex), pretestQuestions.length - 1) : 0,
+    answerChecked: saved?.answerChecked === true,
+    submitted: saved?.submitted === true,
+  }
+}
+
 function App() {
   const { user: authUser, loading: authLoading, error: authStatusError } = useAuth()
   const [logoutError, setLogoutError] = useState('')
@@ -241,6 +272,9 @@ function App() {
   const [activePretestIndex, setActivePretestIndex] = useState(0)
   const [isPretestAnswerChecked, setIsPretestAnswerChecked] = useState(false)
   const [pretestSubmitted, setPretestSubmitted] = useState(false)
+  const [pretestQuestionOrder, setPretestQuestionOrder] = useState<string[]>([])
+  const [pretestOptionOrders, setPretestOptionOrders] = useState<Record<string, string[]>>({})
+  const [pretestLoadedUid, setPretestLoadedUid] = useState<string | null>(null)
   const [pretestCompletedUid, setPretestCompletedUid] = useState<string | null>(null)
   const isTeacher = isTeacherEmail(authUser?.email)
   const module1Unlocked = isTeacher || (authUser !== null && pretestCompletedUid === authUser.uid)
@@ -300,6 +334,13 @@ function App() {
         setModule2ProgressError('')
         setProgressLoadedUid(null)
         setPretestCompletedUid(null)
+        setPretestLoadedUid(null)
+        setPretestAnswers({})
+        setPretestQuestionOrder([])
+        setPretestOptionOrders({})
+        setActivePretestIndex(0)
+        setIsPretestAnswerChecked(false)
+        setPretestSubmitted(false)
         setUHPrerequisites(emptyUHPrerequisites)
         setUHProgressError('')
         return
@@ -308,6 +349,14 @@ function App() {
       const pretestCompletion = readPretestCompletion(authUser.uid)
       setPretestCompletedUid(pretestCompletion.completed ? authUser.uid : null)
       setNavigationMessage(pretestCompletion.error ?? '')
+      const pretestAttempt = makePretestAttempt(readRandomizedExercise(authUser.uid, 'pretest'))
+      setPretestAnswers(pretestAttempt.answers as Record<string, { answer: number; questionVersion: string }>)
+      setPretestQuestionOrder(pretestAttempt.questionOrder)
+      setPretestOptionOrders(pretestAttempt.optionOrders)
+      setActivePretestIndex(pretestAttempt.activeIndex ?? 0)
+      setIsPretestAnswerChecked(pretestAttempt.answerChecked === true)
+      setPretestSubmitted(pretestAttempt.submitted === true)
+      setPretestLoadedUid(authUser.uid)
       const storedProgress = readModule2Progress(authUser.uid)
       setModule2Progress(storedProgress.progress)
       setModule2ProgressError(storedProgress.error ?? '')
@@ -339,6 +388,18 @@ function App() {
     }, 0)
     return () => window.clearTimeout(timeoutId)
   }, [authUser, pushStudentProgress])
+
+  useEffect(() => {
+    if (!authUser || pretestLoadedUid !== authUser.uid || pretestQuestionOrder.length === 0) return
+    saveRandomizedExercise(authUser.uid, 'pretest', {
+      questionOrder: pretestQuestionOrder,
+      optionOrders: pretestOptionOrders,
+      answers: pretestAnswers,
+      activeIndex: activePretestIndex,
+      answerChecked: isPretestAnswerChecked,
+      submitted: pretestSubmitted,
+    })
+  }, [authUser, pretestAnswers, pretestLoadedUid, pretestQuestionOrder, pretestOptionOrders, activePretestIndex, isPretestAnswerChecked, pretestSubmitted])
 
   useEffect(() => {
     if (!authUser || progressLoadedUid !== authUser.uid || currentSlideIndex < 0 || uhPrerequisites.visitedSlides.includes(currentSlideIndex)) return
@@ -490,10 +551,6 @@ function App() {
         mode={getAuthPageMode(window.location.hash) ?? 'login'}
         onAuthenticated={() => {
           if (getAuthPageMode(window.location.hash)) {
-            setPretestAnswers({})
-            setActivePretestIndex(0)
-            setIsPretestAnswerChecked(false)
-            setPretestSubmitted(false)
             window.location.hash = isTeacherEmail(firebaseAuth?.currentUser?.email)
               ? '#beranda'
               : '#pretest'
@@ -625,10 +682,10 @@ function App() {
           </nav>
         </main>
       ) : currentPage === 'module1' ? (
-        <Module1Page isTeacher={isTeacher} onComplete={handleModule1Complete} />
+        <Module1Page key={authUser.uid} uid={authUser.uid} isTeacher={isTeacher} onComplete={handleModule1Complete} />
       ) : currentPage === 'module2' ? (
         module2Unlocked ? (
-          <Module2Page isTeacher={isTeacher} progress={module2Progress} progressError={module2ProgressError} onProgressChange={handleModule2ProgressChange} />
+          <Module2Page key={authUser.uid} uid={authUser.uid} isTeacher={isTeacher} progress={module2Progress} progressError={module2ProgressError} onProgressChange={handleModule2ProgressChange} />
         ) : (
           <main className="module-access-locked" role="alert">
             <span aria-hidden="true">🔒</span><h1>Modul 2 terkunci</h1><p>{module2LockedMessage}</p>
@@ -757,7 +814,11 @@ function App() {
                 type="button"
                 className="button button-primary reset-pretest"
                 onClick={() => {
-                  setPretestAnswers({})
+                  clearRandomizedExercise(authUser.uid, 'pretest')
+                  const newAttempt = makePretestAttempt(null)
+                  setPretestAnswers(newAttempt.answers as Record<string, { answer: number; questionVersion: string }>)
+                  setPretestQuestionOrder(newAttempt.questionOrder)
+                  setPretestOptionOrders(newAttempt.optionOrders)
                   setActivePretestIndex(0)
                   setIsPretestAnswerChecked(false)
                   setPretestSubmitted(false)
@@ -770,12 +831,14 @@ function App() {
 
           {pretestSubmitted ? (
             <section className="pretest-review" aria-label="Rangkuman jawaban dan pembahasan">
-              {pretestQuestions.map((question, questionIndex) => {
+              {pretestQuestionOrder.map((questionId, questionIndex) => {
+                const question = pretestQuestions.find((item) => item.id === questionId)
+                if (!question) return null
                 const studentAnswer = pretestAnswers[question.id]?.answer
                 const isCorrect = studentAnswer === question.answer
                 const studentAnswerText = studentAnswer === undefined
                   ? 'Belum dijawab'
-                  : `${String.fromCharCode(65 + studentAnswer)}. ${question.options[studentAnswer]}`
+                  : `${String.fromCharCode(65 + (pretestOptionOrders[question.id]?.indexOf(String(studentAnswer)) ?? studentAnswer))}. ${question.options[studentAnswer]}`
 
                 return (
                   <article
@@ -798,7 +861,7 @@ function App() {
                       <div>
                         <dt>Jawaban benar</dt>
                         <dd>
-                          {String.fromCharCode(65 + question.answer)}. {question.options[question.answer]}
+                          {String.fromCharCode(65 + (pretestOptionOrders[question.id]?.indexOf(String(question.answer)) ?? question.answer))}. {question.options[question.answer]}
                           {isTeacher && <span className="teacher-option-mark"> ✓ Kunci Jawaban</span>}
                         </dd>
                       </div>
@@ -806,7 +869,7 @@ function App() {
                     {isTeacher && (
                       <aside className="teacher-answer-key">
                         <b>Kunci Jawaban Guru</b>
-                        <p><strong>{String.fromCharCode(65 + question.answer)}.</strong> {question.options[question.answer]}</p>
+                        <p><strong>{String.fromCharCode(65 + (pretestOptionOrders[question.id]?.indexOf(String(question.answer)) ?? question.answer))}.</strong> {question.options[question.answer]}</p>
                         <p><strong>Pembahasan:</strong> {question.explanation}</p>
                       </aside>
                     )}
@@ -817,10 +880,11 @@ function App() {
             </section>
           ) : (
             <section className="pretest-questions" aria-label="Soal pretest">
-              {pretestQuestions[activePretestIndex] && (() => {
-                const question = pretestQuestions[activePretestIndex]
+              {pretestQuestions.find((item) => item.id === pretestQuestionOrder[activePretestIndex]) && (() => {
+                const question = pretestQuestions.find((item) => item.id === pretestQuestionOrder[activePretestIndex])!
                 const selectedAnswer = pretestAnswers[question.id]?.answer
                 const isCorrect = selectedAnswer === question.answer
+                const optionOrder = pretestOptionOrders[question.id] ?? question.options.map((_, index) => String(index))
 
                 return (
                   <fieldset
@@ -834,8 +898,10 @@ function App() {
                       <span>{question.question}</span>
                     </legend>
                     <div className="answer-options">
-                      {question.options.map((option, optionIndex) => (
-                        <label className={`answer-option${isTeacher && optionIndex === question.answer ? ' teacher-correct-option' : ''}`} key={option}>
+                      {optionOrder.map((optionId, position) => {
+                        const optionIndex = Number(optionId)
+                        const option = question.options[optionIndex]
+                        return <label className={`answer-option${isTeacher && optionIndex === question.answer ? ' teacher-correct-option' : ''}`} key={optionId}>
                           <input
                             className="answer-radio"
                             type="radio"
@@ -850,17 +916,17 @@ function App() {
                               },
                             }))}
                           />
-                          <span className="option-letter" aria-hidden="true">{String.fromCharCode(65 + optionIndex)}</span>
+                          <span className="option-letter" aria-hidden="true">{String.fromCharCode(65 + position)}</span>
                           <span className="answer-option-text">{option}</span>
                           {isTeacher && optionIndex === question.answer && <span className="teacher-option-mark">✓ Kunci Jawaban</span>}
                         </label>
-                      ))}
+                      })}
                     </div>
 
                     {isTeacher && (
                       <aside className="teacher-answer-key">
                         <b>Kunci Jawaban Guru</b>
-                        <p><strong>{String.fromCharCode(65 + question.answer)}.</strong> {question.options[question.answer]}</p>
+                        <p><strong>{String.fromCharCode(65 + optionOrder.indexOf(String(question.answer)))}.</strong> {question.options[question.answer]}</p>
                         <p><strong>Pembahasan:</strong> {question.explanation}</p>
                       </aside>
                     )}
@@ -868,8 +934,8 @@ function App() {
                     {isPretestAnswerChecked && selectedAnswer !== undefined && (
                       <div className={`pretest-feedback ${isCorrect ? 'pretest-feedback-correct' : 'pretest-feedback-incorrect'}`} role="status" aria-live="polite">
                         <b>{isCorrect ? 'Benar' : 'Belum tepat'}</b>
-                        <p><strong>Jawabanmu:</strong> {String.fromCharCode(65 + selectedAnswer)}. {question.options[selectedAnswer]}</p>
-                        <p><strong>Jawaban benar:</strong> {String.fromCharCode(65 + question.answer)}. {question.options[question.answer]}</p>
+                        <p><strong>Jawabanmu:</strong> {String.fromCharCode(65 + optionOrder.indexOf(String(selectedAnswer)))}. {question.options[selectedAnswer]}</p>
+                        <p><strong>Jawaban benar:</strong> {String.fromCharCode(65 + optionOrder.indexOf(String(question.answer)))}. {question.options[question.answer]}</p>
                         <p className="answer-explanation"><strong>Pembahasan:</strong> {question.explanation}</p>
                       </div>
                     )}
@@ -881,7 +947,7 @@ function App() {
                 <button
                   className="button button-primary submit-pretest"
                   type="button"
-                  disabled={pretestAnswers[pretestQuestions[activePretestIndex].id] === undefined}
+                  disabled={pretestAnswers[pretestQuestionOrder[activePretestIndex]] === undefined}
                   onClick={() => setIsPretestAnswerChecked(true)}
                 >
                   Periksa jawaban <span aria-hidden="true">→</span>

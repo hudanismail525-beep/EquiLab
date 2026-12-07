@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import { isModule2Passed, MODULE2_PASS_MARK, type Module2Progress } from './module2Progress'
 import EquilibriumCalculator from './EquilibriumCalculator'
+import { createRandomizedExerciseLayout, isPermutation, readRandomizedExercise, saveRandomizedExercise, type RandomizedExerciseAttempt } from './randomizedExercise'
 
 type Module2PageProps = {
+  uid: string
   isTeacher: boolean
   progress: Module2Progress
   progressError: string
@@ -269,6 +271,7 @@ function PracticeActivity({
   solution,
   isOpen,
   onToggle,
+  order,
 }: {
   number: string
   title: string
@@ -277,9 +280,10 @@ function PracticeActivity({
   solution: ReactNode
   isOpen: boolean
   onToggle: () => void
+  order?: number
 }) {
   return (
-    <section className="m2-activity" id={`kegiatan-${number}`} aria-labelledby={`kegiatan-title-${number}`}>
+    <section className="m2-activity" id={`kegiatan-${number}`} style={order === undefined ? undefined : { order }} aria-labelledby={`kegiatan-title-${number}`}>
       <div className="m2-activity-heading">
         <span>{label ?? `Kegiatan ${number}`}</span>
         <h3 id={`kegiatan-title-${number}`}>{title}</h3>
@@ -293,17 +297,69 @@ function PracticeActivity({
   )
 }
 
-function Module2Page({ isTeacher, progress, progressError, onProgressChange }: Module2PageProps) {
+const module2QuestionCardIds = [
+  'rx1', 'rx2', 'rx3', 'activity1-industry',
+  'activity2-q1', 'activity2-q2', 'activity2-q3',
+  'activity3-q1', 'activity3-q2',
+  'activity4-q1', 'activity4-q2', 'activity4-q3',
+  'activity5-q1', 'activity5-q2', 'activity5-q3',
+  'generalization-1', 'generalization-2', 'generalization-3', 'generalization-4', 'generalization-5',
+]
+
+const module2ChoiceOptionIds: Record<string, string[]> = {
+  'rx1-type': ['homogeneous', 'heterogeneous'],
+  'rx2-type': ['homogeneous', 'heterogeneous'],
+  'rx3-type': ['homogeneous', 'heterogeneous'],
+  'rx1-kc': ['rx1-kc', 'other', 'other-reverse'],
+  'rx2-kc': ['rx2-kc', 'other', 'other-solid'],
+  'rx3-kc': ['rx3-kc', 'other', 'other-exponent'],
+  'rx1-kp': ['rx1-kp', 'other'],
+  'rx2-kp': ['rx2-kp', 'other'],
+  'rx3-kp': ['no-gas', 'other'],
+  'activity1-industry-stage': ['stage-one', 'stage-two'],
+  'activity1-industry-reason': ['products-favored', 'reactants-favored', 'same'],
+  'activity3-equation1': ['target-one', 'wrong-one', 'wrong-one-reverse'],
+  'activity3-equation2': ['target-two', 'wrong-two', 'wrong-two-reverse'],
+  'generalization-1': ['concentration', 'partial-pressure'],
+  'generalization-2': ['partial-pressure', 'concentration'],
+  'generalization-3': ['product-minus-reactant', 'reactant-minus-product'],
+  'generalization-4': ['decomposed-vs-initial', 'initial-vs-decomposed'],
+  'generalization-5': ['larger-part', 'smaller-part'],
+}
+
+function makeModule2Attempt(saved: RandomizedExerciseAttempt | null): RandomizedExerciseAttempt {
+  const generated = createRandomizedExerciseLayout(module2QuestionCardIds, module2ChoiceOptionIds)
+  const savedOptions = saved?.optionOrders ?? {}
+  const optionOrders = Object.fromEntries(Object.entries(module2ChoiceOptionIds).map(([id, ids]) => [
+    id,
+    isPermutation(savedOptions[id], ids) ? savedOptions[id] : generated.optionOrders[id],
+  ]))
+  const answers = Object.fromEntries(Object.entries(saved?.answers ?? {}).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+  return {
+    questionOrder: isPermutation(saved?.questionOrder, module2QuestionCardIds) ? saved.questionOrder : generated.questionOrder,
+    optionOrders,
+    answers,
+    answerChecked: saved?.answerChecked === true,
+    answerResults: saved?.answerResults ?? null,
+  }
+}
+
+function Module2Page({ uid, isTeacher, progress, progressError, onProgressChange }: Module2PageProps) {
   const [activeTab, setActiveTab] = useState<'bahan' | 'latihan'>('bahan')
-  const [answers, setAnswers] = useState<Record<string, string>>({})
+  const [attempt, setAttempt] = useState(() => makeModule2Attempt(readRandomizedExercise(uid, 'module2')))
+  const answers = attempt.answers as Record<string, string>
   const [openSolutions, setOpenSolutions] = useState<Record<string, boolean>>({})
   const [readingEndReached, setReadingEndReached] = useState(false)
-  const [answersChecked, setAnswersChecked] = useState(false)
-  const [answerResults, setAnswerResults] = useState<Record<string, boolean> | null>(null)
+  const answersChecked = attempt.answerChecked === true
+  const answerResults = attempt.answerResults ?? null
   const readingEndRef = useRef<HTMLDivElement>(null)
   const practiceStartRef = useRef<HTMLDivElement>(null)
   const shouldScrollToPracticeRef = useRef(false)
   const [readingCompletionNotice, setReadingCompletionNotice] = useState('')
+
+  useEffect(() => {
+    if (!isTeacher) saveRandomizedExercise(uid, 'module2', attempt)
+  }, [attempt, isTeacher, uid])
 
   useEffect(() => {
     if (activeTab !== 'latihan' || !shouldScrollToPracticeRef.current) return
@@ -338,10 +394,12 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
   }, [activeTab, isTeacher, progress.isBacaanSelesai])
 
   function setAnswer(id: string, value: string) {
-    setAnswers((current) => ({ ...current, [id]: value }))
+    setAttempt((current) => ({
+      ...current,
+      answers: { ...current.answers, [id]: value },
+      ...(current.answerChecked ? { answerChecked: false, answerResults: null } : {}),
+    }))
     if (answersChecked) {
-      setAnswersChecked(false)
-      setAnswerResults(null)
       onProgressChange({
         ...progress,
         skorLatihan: null,
@@ -367,8 +425,7 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
     const results = Object.fromEntries(assessmentItems.map((item) => [item.id, isCorrectAnswer(answers[item.id], item.expected)]))
     const correctCount = Object.values(results).filter(Boolean).length
     const score = Math.round((correctCount / assessmentItems.length) * 100)
-    setAnswerResults(results)
-    setAnswersChecked(true)
+    setAttempt((current) => ({ ...current, answers, answerResults: results, answerChecked: true }))
     onProgressChange({
       ...progress,
       skorLatihan: score,
@@ -388,19 +445,26 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
       <TeacherAnswerKey isTeacher={isTeacher} answer={answerLabel(id)} explanation={answerExplanation(id)} />
     </div>
   )
-  const choiceField = (id: string, label: string, options: ChoiceOption[]) => (
-    <div className="m2-graded-field">
-      <label className="m2-field" htmlFor={`answer-${id}`}>
-        <span>{label}</span>
-        <select id={`answer-${id}`} value={answers[id] ?? ''} onChange={(event) => setAnswer(id, event.target.value)}>
-          <option value="">Pilih jawaban</option>
-          {options.map((option) => <option value={option.value} key={option.value}>{isTeacher && option.value === String(assessmentItems.find((item) => item.id === id)?.expected) ? `✓ Kunci Jawaban · ${option.label}` : option.label}</option>)}
-        </select>
-      </label>
-      <GradeMark correct={answerResults?.[id]} />
-      <TeacherAnswerKey isTeacher={isTeacher} answer={answerLabel(id, options)} explanation={answerExplanation(id)} />
-    </div>
-  )
+
+  const choiceField = (id: string, label: string, options: ChoiceOption[]) => {
+    const order = isPermutation(attempt.optionOrders[id], options.map((option) => option.value))
+      ? attempt.optionOrders[id]
+      : options.map((option) => option.value)
+    const orderedOptions = order.map((optionId) => options.find((option) => option.value === optionId)!)
+    return (
+      <div className="m2-graded-field">
+        <label className="m2-field" htmlFor={`answer-${id}`}>
+          <span>{label}</span>
+          <select id={`answer-${id}`} value={answers[id] ?? ''} onChange={(event) => setAnswer(id, event.target.value)}>
+            <option value="">Pilih jawaban</option>
+            {orderedOptions.map((option) => <option value={option.value} key={option.value}>{isTeacher && option.value === String(assessmentItems.find((item) => item.id === id)?.expected) ? `✓ Kunci Jawaban · ${option.label}` : option.label}</option>)}
+          </select>
+        </label>
+        <GradeMark correct={answerResults?.[id]} />
+        <TeacherAnswerKey isTeacher={isTeacher} answer={answerLabel(id, orderedOptions)} explanation={answerExplanation(id)} />
+      </div>
+    )
+  }
   const mrsTable = (id: string, species: string[]) => (
     <MRSInputTable id={id} species={species} values={answers} onValueChange={setAnswer} results={answerResults} isTeacher={isTeacher} />
   )
@@ -422,6 +486,7 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
     { id: 'rx2', label: '2. CaCO₃(s) ⇌ CaO(s) + CO₂(g)' },
     { id: 'rx3', label: '3. Fe³⁺(aq) + SCN⁻(aq) ⇌ Fe(SCN)²⁺(aq)' },
   ]
+  const questionOrder = attempt.questionOrder
 
   return (
     <main className="module2-page">
@@ -687,7 +752,7 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
             </>
           }>
             {reactions.map((reaction) => (
-              <div className="m2-reaction-fields" key={reaction.id}>
+              <div className="m2-reaction-fields" key={reaction.id} style={{ order: questionOrder.indexOf(reaction.id) }}>
                 <h4>{reaction.label} <QuestionResult questionId={reaction.id} results={answerResults} /></h4>
                 {choiceField(`${reaction.id}-type`, 'Jenis kesetimbangan', [
                   { value: 'homogeneous', label: 'Homogen' },
@@ -718,7 +783,7 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
                 ])}
               </div>
             ))}
-            <div className="m2-question-card">
+            <div className="m2-question-card" style={{ order: questionOrder.indexOf('activity1-industry') }}>
               <h4>Studi kasus industri asam nitrat <QuestionResult questionId="activity1-industry" results={answerResults} /></h4>
               <p>Pilih tahap yang lebih efisien untuk menghasilkan NO₂, lalu tentukan makna nilai K-nya.</p>
               {choiceField('activity1-industry-stage', 'Tahap yang dipilih', [
@@ -743,9 +808,9 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
               </ol>
             </>
           }>
-            <div className="m2-question-card"><h4>1. 2NO₂(g) ⇌ 2NO(g) + O₂(g) <QuestionResult questionId="activity2-q1" results={answerResults} /></h4><p>2 mol NO₂ dalam 2 L; pada setimbang terbentuk 0,5 mol O₂. Tentukan K<sub>c</sub>.</p>{field('activity2-q1', 'Jawaban akhir Kc')}</div>
-            <div className="m2-question-card"><h4>2. H₂(g) + Br₂(g) ⇌ 2HBr(g) <QuestionResult questionId="activity2-q2" results={answerResults} /></h4><p>2 mol H₂ dan 2 mol Br₂; setimbang terbentuk 1 mol HBr dan tekanan total 4 atm. Tentukan K<sub>p</sub>.</p>{field('activity2-q2', 'Jawaban akhir Kp')}</div>
-            <div className="m2-question-card"><h4>3. PCl₅(g) ⇌ PCl₃(g) + Cl₂(g) <QuestionResult questionId="activity2-q3" results={answerResults} /></h4><p>P<sub>PCl₅</sub> = 0,5 atm; P<sub>PCl₃</sub> = 0,2 atm; P<sub>Cl₂</sub> = 0,5 atm. Tentukan K<sub>p</sub>.</p>{field('activity2-q3', 'Jawaban akhir Kp')}</div>
+            <div className="m2-question-card" style={{ order: questionOrder.indexOf('activity2-q1') }}><h4>1. 2NO₂(g) ⇌ 2NO(g) + O₂(g) <QuestionResult questionId="activity2-q1" results={answerResults} /></h4><p>2 mol NO₂ dalam 2 L; pada setimbang terbentuk 0,5 mol O₂. Tentukan K<sub>c</sub>.</p>{field('activity2-q1', 'Jawaban akhir Kc')}</div>
+            <div className="m2-question-card" style={{ order: questionOrder.indexOf('activity2-q2') }}><h4>2. H₂(g) + Br₂(g) ⇌ 2HBr(g) <QuestionResult questionId="activity2-q2" results={answerResults} /></h4><p>2 mol H₂ dan 2 mol Br₂; setimbang terbentuk 1 mol HBr dan tekanan total 4 atm. Tentukan K<sub>p</sub>.</p>{field('activity2-q2', 'Jawaban akhir Kp')}</div>
+            <div className="m2-question-card" style={{ order: questionOrder.indexOf('activity2-q3') }}><h4>3. PCl₅(g) ⇌ PCl₃(g) + Cl₂(g) <QuestionResult questionId="activity2-q3" results={answerResults} /></h4><p>P<sub>PCl₅</sub> = 0,5 atm; P<sub>PCl₃</sub> = 0,2 atm; P<sub>Cl₂</sub> = 0,5 atm. Tentukan K<sub>p</sub>.</p>{field('activity2-q3', 'Jawaban akhir Kp')}</div>
           </PracticeActivity>
 
           <PracticeActivity number="3" title="Variasi Nilai K" isOpen={Boolean(openSolutions.activity3)} onToggle={() => toggleSolution('activity3')} solution={
@@ -757,12 +822,12 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
               </ol>
             </>
           }>
-            <div className="m2-question-card"><h4>1. Cari K untuk NO₂(g) ⇌ ½N₂(g) + O₂(g) <QuestionResult questionId="activity3-q1" results={answerResults} /></h4><p>N₂ + O₂ ⇌ 2NO (K₁ = 4×10⁻²); 2NO + O₂ ⇌ 2NO₂ (K₂ = 1×10⁴).</p>{choiceField('activity3-equation1', 'Persamaan reaksi hasil modifikasi', [
+            <div className="m2-question-card" style={{ order: questionOrder.indexOf('activity3-q1') }}><h4>1. Cari K untuk NO₂(g) ⇌ ½N₂(g) + O₂(g) <QuestionResult questionId="activity3-q1" results={answerResults} /></h4><p>N₂ + O₂ ⇌ 2NO (K₁ = 4×10⁻²); 2NO + O₂ ⇌ 2NO₂ (K₂ = 1×10⁴).</p>{choiceField('activity3-equation1', 'Persamaan reaksi hasil modifikasi', [
               { value: 'target-one', label: 'NO₂ ⇌ ½N₂ + O₂' },
               { value: 'wrong-one', label: 'NO₂ ⇌ ½N₂ + ½O₂' },
               { value: 'wrong-one-reverse', label: '½N₂ + O₂ ⇌ NO₂' },
             ])}{field('activity3-k1', 'Nilai K akhir')}</div>
-            <div className="m2-question-card"><h4>2. Cari K untuk NH₃(g) + ½Cl₂(g) ⇌ ½N₂(g) + 3/2H₂(g) + HCl(g) <QuestionResult questionId="activity3-q2" results={answerResults} /></h4><p>H₂ + Cl₂ ⇌ 2HCl (K₂ = 4); N₂ + 3H₂ ⇌ 2NH₃ (K₁ = 16).</p>{choiceField('activity3-equation2', 'Persamaan reaksi hasil modifikasi', [
+            <div className="m2-question-card" style={{ order: questionOrder.indexOf('activity3-q2') }}><h4>2. Cari K untuk NH₃(g) + ½Cl₂(g) ⇌ ½N₂(g) + 3/2H₂(g) + HCl(g) <QuestionResult questionId="activity3-q2" results={answerResults} /></h4><p>H₂ + Cl₂ ⇌ 2HCl (K₂ = 4); N₂ + 3H₂ ⇌ 2NH₃ (K₁ = 16).</p>{choiceField('activity3-equation2', 'Persamaan reaksi hasil modifikasi', [
               { value: 'target-two', label: 'NH₃ + ½Cl₂ ⇌ ½N₂ + 3/2H₂ + HCl (sesuai target soal)' },
               { value: 'wrong-two', label: 'NH₃ + ½Cl₂ ⇌ ½N₂ + H₂ + HCl' },
               { value: 'wrong-two-reverse', label: '½N₂ + H₂ + HCl ⇌ NH₃ + ½Cl₂' },
@@ -785,19 +850,19 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
               <p><b>3. N₂O₄ ⇌ 2NO₂:</b> anggap 19,8% menyatakan persen mol/volume NO₂ pada campuran setimbang. P(NO₂) = 0,198 atm dan P(N₂O₄) = 0,802 atm. K<sub>p</sub> = 0,198²/0,802 = <b>0,0489</b>. T = 27+273 = 300 K; Δn = 1, sehingga K<sub>c</sub> = K<sub>p</sub>/(RT) = 0,0489/(0,082×300) = <b>1,99×10⁻³</b>.</p>
             </>
           }>
-            <div className="m2-question-card">
+            <div className="m2-question-card" style={{ order: questionOrder.indexOf('activity4-q1') }}>
               <h4>1. CO(g) + H₂O(g) ⇌ CO₂(g) + H₂(g) <QuestionResult questionId="activity4-q1" results={answerResults} /></h4>
               <p>V = 2 L; mula-mula 2 mol CO dan 2 mol H₂O; terbentuk 1 mol CO₂; T = 300 K; R = 0,082.</p>
               {mrsTable('activity4-q1', ['CO', 'H₂O', 'CO₂', 'H₂'])}
               <div className="m2-fields-grid">{['CO', 'H₂O', 'CO₂', 'H₂'].map((species) => field(`activity4-q1-conc-${species}`, `[${species}] setimbang`))}{field('activity4-q1-kc', 'Nilai Kc')}{field('activity4-q1-dn', 'Nilai Δn')}{field('activity4-q1-kp', 'Nilai Kp')}</div>
             </div>
-            <div className="m2-question-card">
+            <div className="m2-question-card" style={{ order: questionOrder.indexOf('activity4-q2') }}>
               <h4>2. N₂O(g) + 2H₂(g) ⇌ N₂(g) + 2H₂O(g) <QuestionResult questionId="activity4-q2" results={answerResults} /></h4>
               <p>V = 2 L; mula-mula 2 mol N₂O dan 4 mol H₂; terbentuk 1 mol N₂; T = 400 K; R = 0,082.</p>
               {mrsTable('activity4-q2', ['N₂O', 'H₂', 'N₂', 'H₂O'])}
               <div className="m2-fields-grid">{['N₂O', 'H₂', 'N₂', 'H₂O'].map((species) => field(`activity4-q2-conc-${species}`, `[${species}] setimbang`))}{field('activity4-q2-kc', 'Nilai Kc')}{field('activity4-q2-dn', 'Nilai Δn')}{field('activity4-q2-kp', 'Nilai Kp')}</div>
             </div>
-            <div className="m2-question-card"><h4>3. Disosiasi N₂O₄(g) ⇌ 2NO₂(g) <QuestionResult questionId="activity4-q3" results={answerResults} /></h4><p>Pada 27°C dan tekanan total 1 atm, terdapat 19,8% NO₂ di keadaan setimbang. Hitung K<sub>p</sub> dan K<sub>c</sub>.</p><div className="m2-fields-grid">{field('activity4-q3-kp', 'Nilai Kp')}{field('activity4-q3-kc', 'Nilai Kc')}</div></div>
+            <div className="m2-question-card" style={{ order: questionOrder.indexOf('activity4-q3') }}><h4>3. Disosiasi N₂O₄(g) ⇌ 2NO₂(g) <QuestionResult questionId="activity4-q3" results={answerResults} /></h4><p>Pada 27°C dan tekanan total 1 atm, terdapat 19,8% NO₂ di keadaan setimbang. Hitung K<sub>p</sub> dan K<sub>c</sub>.</p><div className="m2-fields-grid">{field('activity4-q3-kp', 'Nilai Kp')}{field('activity4-q3-kc', 'Nilai Kc')}</div></div>
           </PracticeActivity>
 
           <PracticeActivity number="5" title="Derajat Disosiasi" isOpen={Boolean(openSolutions.activity5)} onToggle={() => toggleSolution('activity5')} solution={
@@ -808,9 +873,9 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
               <p><b>3. 2SO₃ ⇌ 2SO₂ + O₂:</b> O₂ terbentuk 0,1 mol, berarti SO₃ terurai 2×0,1 = 0,2 mol. α = 0,2/0,5 = <b>0,4</b>.</p>
             </>
           }>
-            <div className="m2-question-card"><h4>1. 2N₂O₅(g) ⇌ 4NO₂(g) + O₂(g) <QuestionResult questionId="activity5-q1" results={answerResults} /></h4><p>Mula-mula 2 mol N₂O₅; pada setimbang terbentuk 0,4 mol O₂.</p>{mrsTable('activity5-q1', ['N₂O₅', 'NO₂', 'O₂'])}<div className="m2-fields-grid">{field('activity5-q1-decomp', 'Mol N₂O₅ terurai')}{field('activity5-q1-alpha', 'Derajat disosiasi α')}</div></div>
-            <div className="m2-question-card"><h4>2. 2N₂O(g) ⇌ 2N₂(g) + O₂(g) <QuestionResult questionId="activity5-q2" results={answerResults} /></h4><p>Mula-mula 4 mol N₂O; pada setimbang terbentuk 0,5 mol O₂.</p>{mrsTable('activity5-q2', ['N₂O', 'N₂', 'O₂'])}<div className="m2-fields-grid">{field('activity5-q2-decomp', 'Mol N₂O terurai')}{field('activity5-q2-alpha', 'Derajat disosiasi α')}</div></div>
-            <div className="m2-question-card"><h4>3. 2SO₃(g) ⇌ 2SO₂(g) + O₂(g) <QuestionResult questionId="activity5-q3" results={answerResults} /></h4><p>0,5 mol SO₃ dipanaskan dalam volume 2 L; pada setimbang terdapat 0,1 mol O₂.</p>{mrsTable('activity5-q3', ['SO₃', 'SO₂', 'O₂'])}<div className="m2-fields-grid">{field('activity5-q3-decomp', 'Mol SO₃ terurai')}{field('activity5-q3-alpha', 'Derajat disosiasi α')}</div></div>
+            <div className="m2-question-card" style={{ order: questionOrder.indexOf('activity5-q1') }}><h4>1. 2N₂O₅(g) ⇌ 4NO₂(g) + O₂(g) <QuestionResult questionId="activity5-q1" results={answerResults} /></h4><p>Mula-mula 2 mol N₂O₅; pada setimbang terbentuk 0,4 mol O₂.</p>{mrsTable('activity5-q1', ['N₂O₅', 'NO₂', 'O₂'])}<div className="m2-fields-grid">{field('activity5-q1-decomp', 'Mol N₂O₅ terurai')}{field('activity5-q1-alpha', 'Derajat disosiasi α')}</div></div>
+            <div className="m2-question-card" style={{ order: questionOrder.indexOf('activity5-q2') }}><h4>2. 2N₂O(g) ⇌ 2N₂(g) + O₂(g) <QuestionResult questionId="activity5-q2" results={answerResults} /></h4><p>Mula-mula 4 mol N₂O; pada setimbang terbentuk 0,5 mol O₂.</p>{mrsTable('activity5-q2', ['N₂O', 'N₂', 'O₂'])}<div className="m2-fields-grid">{field('activity5-q2-decomp', 'Mol N₂O terurai')}{field('activity5-q2-alpha', 'Derajat disosiasi α')}</div></div>
+            <div className="m2-question-card" style={{ order: questionOrder.indexOf('activity5-q3') }}><h4>3. 2SO₃(g) ⇌ 2SO₂(g) + O₂(g) <QuestionResult questionId="activity5-q3" results={answerResults} /></h4><p>0,5 mol SO₃ dipanaskan dalam volume 2 L; pada setimbang terdapat 0,1 mol O₂.</p>{mrsTable('activity5-q3', ['SO₃', 'SO₂', 'O₂'])}<div className="m2-fields-grid">{field('activity5-q3-decomp', 'Mol SO₃ terurai')}{field('activity5-q3-alpha', 'Derajat disosiasi α')}</div></div>
           </PracticeActivity>
 
           <PracticeActivity number="generalization" label="GENERALIZATION" title="Kesimpulan" isOpen={Boolean(openSolutions.generalization)} onToggle={() => toggleSolution('generalization')} solution={
@@ -825,11 +890,11 @@ function Module2Page({ isTeacher, progress, progressError, onProgressChange }: M
               </ol>
             </>
           }>
-            <div className="m2-completion"><span>K<sub>c</sub> merupakan tetapan kesetimbangan berdasarkan</span>{choiceField('generalization-1', 'Lengkapi kalimat 1', [{ value: 'concentration', label: 'Konsentrasi molar zat' }, { value: 'partial-pressure', label: 'Tekanan parsial gas' }])}</div>
-            <div className="m2-completion"><span>K<sub>p</sub> merupakan tetapan kesetimbangan berdasarkan</span>{choiceField('generalization-2', 'Lengkapi kalimat 2', [{ value: 'partial-pressure', label: 'Tekanan parsial gas' }, { value: 'concentration', label: 'Konsentrasi molar' }])}</div>
-            <div className="m2-completion"><span>Nilai Δn diperoleh dari</span>{choiceField('generalization-3', 'Lengkapi kalimat 3', [{ value: 'product-minus-reactant', label: 'Jumlah koefisien gas produk dikurangi reaktan' }, { value: 'reactant-minus-product', label: 'Jumlah koefisien gas reaktan dikurangi produk' }])}</div>
-            <div className="m2-completion"><span>Derajat disosiasi (α) merupakan perbandingan antara</span>{choiceField('generalization-4', 'Lengkapi kalimat 4', [{ value: 'decomposed-vs-initial', label: 'Mol zat yang terurai dan mol zat mula-mula' }, { value: 'initial-vs-decomposed', label: 'Mol zat mula-mula dan mol zat yang terurai' }])}</div>
-            <div className="m2-completion"><span>Jika nilai α semakin besar, maka bagian zat mula-mula yang terdisosiasi</span>{choiceField('generalization-5', 'Lengkapi kalimat 5', [{ value: 'larger-part', label: 'Semakin besar' }, { value: 'smaller-part', label: 'Semakin kecil' }])}</div>
+            <div className="m2-completion" style={{ order: questionOrder.indexOf('generalization-1') }}><span>K<sub>c</sub> merupakan tetapan kesetimbangan berdasarkan</span>{choiceField('generalization-1', 'Lengkapi kalimat 1', [{ value: 'concentration', label: 'Konsentrasi molar zat' }, { value: 'partial-pressure', label: 'Tekanan parsial gas' }])}</div>
+            <div className="m2-completion" style={{ order: questionOrder.indexOf('generalization-2') }}><span>K<sub>p</sub> merupakan tetapan kesetimbangan berdasarkan</span>{choiceField('generalization-2', 'Lengkapi kalimat 2', [{ value: 'partial-pressure', label: 'Tekanan parsial gas' }, { value: 'concentration', label: 'Konsentrasi molar' }])}</div>
+            <div className="m2-completion" style={{ order: questionOrder.indexOf('generalization-3') }}><span>Nilai Δn diperoleh dari</span>{choiceField('generalization-3', 'Lengkapi kalimat 3', [{ value: 'product-minus-reactant', label: 'Jumlah koefisien gas produk dikurangi reaktan' }, { value: 'reactant-minus-product', label: 'Jumlah koefisien gas reaktan dikurangi produk' }])}</div>
+            <div className="m2-completion" style={{ order: questionOrder.indexOf('generalization-4') }}><span>Derajat disosiasi (α) merupakan perbandingan antara</span>{choiceField('generalization-4', 'Lengkapi kalimat 4', [{ value: 'decomposed-vs-initial', label: 'Mol zat yang terurai dan mol zat mula-mula' }, { value: 'initial-vs-decomposed', label: 'Mol zat mula-mula dan mol zat yang terurai' }])}</div>
+            <div className="m2-completion" style={{ order: questionOrder.indexOf('generalization-5') }}><span>Jika nilai α semakin besar, maka bagian zat mula-mula yang terdisosiasi</span>{choiceField('generalization-5', 'Lengkapi kalimat 5', [{ value: 'larger-part', label: 'Semakin besar' }, { value: 'smaller-part', label: 'Semakin kecil' }])}</div>
           </PracticeActivity>
           <button className="button button-primary m2-check-answers" type="button" onClick={checkAnswers}>
             {answersChecked ? 'Periksa Ulang Jawaban' : 'Periksa Jawaban'}

@@ -6,6 +6,7 @@ import {
   module1Summary,
 } from './data/module1'
 import { MODULE1_PASS_MARK } from './uhProgress'
+import { clearRandomizedExercise, createRandomizedExerciseLayout, isPermutation, readRandomizedExercise, saveRandomizedExercise, type RandomizedExerciseAttempt } from './randomizedExercise'
 
 type PracticeAnswer = {
   answer: string
@@ -13,8 +14,37 @@ type PracticeAnswer = {
 }
 
 type Module1PageProps = {
+  uid: string
   isTeacher: boolean
   onComplete: (score: number) => void
+}
+
+type Module1PracticeAnswer = { answer: string; checked: boolean }
+
+function makeModule1Attempt(saved: RandomizedExerciseAttempt | null): RandomizedExerciseAttempt {
+  const questionIds = module1Questions.map((question) => question.id)
+  const optionIds = Object.fromEntries(module1Questions.map((question) => [question.id, question.options.map((option) => option.id)]))
+  const generated = createRandomizedExerciseLayout(questionIds, optionIds)
+  const savedAnswers = saved?.answers ?? {}
+  const answers = Object.fromEntries(Object.entries(savedAnswers).flatMap(([questionId, value]) => {
+    const question = module1Questions.find((item) => item.id === questionId)
+    if (!question || typeof value !== 'object' || value === null) return []
+    const answer = (value as Module1PracticeAnswer).answer
+    const checked = (value as Module1PracticeAnswer).checked
+    if (!question.options.some((option) => option.id === answer) || typeof checked !== 'boolean') return []
+    return [[questionId, { answer, checked }]]
+  }))
+  const savedOptions = saved?.optionOrders ?? {}
+  const normalizedOptions = Object.fromEntries(Object.entries(optionIds).map(([questionId, ids]) => [
+    questionId,
+    isPermutation(savedOptions[questionId], ids) ? savedOptions[questionId] : generated.optionOrders[questionId],
+  ]))
+  return {
+    questionOrder: isPermutation(saved?.questionOrder, questionIds) ? saved.questionOrder : generated.questionOrder,
+    optionOrders: normalizedOptions,
+    answers,
+    activeIndex: typeof saved?.activeIndex === 'number' ? Math.min(Math.max(0, saved.activeIndex), module1Questions.length) : 0,
+  }
 }
 
 const module1Navigation = [
@@ -29,110 +59,137 @@ const module1Navigation = [
 function Module1Simulation() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const [isRunning, setIsRunning] = useState(false)
-  const elapsedSteps = Math.min(elapsedSeconds, module1Simulation.durationSeconds)
-  const transformedN2O4 = Math.round(
-    ((module1Simulation.initialN2O4 - module1Simulation.equilibriumN2O4) *
-      elapsedSteps) /
-      module1Simulation.durationSeconds,
-  )
-  const n2o4Count = module1Simulation.initialN2O4 - transformedN2O4
-  const no2Count = transformedN2O4 * 2
-  const hasReachedEquilibrium = elapsedSteps === module1Simulation.durationSeconds
+  const [n2o4Count, setN2o4Count] = useState(module1Simulation.initialN2O4)
+  const [no2Count, setNo2Count] = useState(0)
+  const [equilibriumBeat, setEquilibriumBeat] = useState(0)
+  const [lastDirection, setLastDirection] = useState<'forward' | 'reverse'>('forward')
+  const hasReachedEquilibrium = elapsedSeconds >= module1Simulation.durationSeconds
+  const progress = Math.min(elapsedSeconds / module1Simulation.durationSeconds, 1)
+  const forwardRate = hasReachedEquilibrium ? 50 : 84 - progress * 34
+  const reverseRate = hasReachedEquilibrium ? 50 : 18 + progress * 32
 
   useEffect(() => {
-    if (!isRunning || elapsedSeconds >= module1Simulation.durationSeconds) return
+    if (!isRunning) return
 
     const timer = window.setTimeout(() => {
       const nextTime = elapsedSeconds + 1
       setElapsedSeconds(nextTime)
-      if (nextTime >= module1Simulation.durationSeconds) setIsRunning(false)
-    }, 800)
+      if (nextTime <= module1Simulation.durationSeconds) {
+        setN2o4Count((count) => Math.max(module1Simulation.equilibriumN2O4, count - 1))
+        setNo2Count((count) => Math.min(module1Simulation.initialN2O4 * 2, count + 2))
+        setLastDirection('forward')
+      } else {
+        const direction = equilibriumBeat % 2 === 0 ? 'forward' : 'reverse'
+        if (direction === 'forward') {
+          setN2o4Count((count) => Math.max(0, count - 1))
+          setNo2Count((count) => count + 2)
+        } else {
+          setN2o4Count((count) => count + 1)
+          setNo2Count((count) => Math.max(0, count - 2))
+        }
+        setLastDirection(direction)
+        setEquilibriumBeat((beat) => beat + 1)
+      }
+    }, 1000)
     return () => window.clearTimeout(timer)
-  }, [elapsedSeconds, isRunning])
-
-  function startSimulation() {
-    if (hasReachedEquilibrium) setElapsedSeconds(0)
-    setIsRunning(true)
-  }
+  }, [elapsedSeconds, equilibriumBeat, isRunning])
 
   function resetSimulation() {
     setIsRunning(false)
     setElapsedSeconds(0)
+    setN2o4Count(module1Simulation.initialN2O4)
+    setNo2Count(0)
+    setEquilibriumBeat(0)
+    setLastDirection('forward')
   }
 
   return (
     <div className="module1-simulation">
       <p className="module1-paragraph">
-        Amati perubahan jumlah partikel pada model reaksi bolak-balik berikut. Model ini
-        menggambarkan perubahan secara konseptual, bukan data eksperimen.
+        Amati perubahan partikel dalam model tertutup. Setiap satu N₂O₄ yang terurai
+        menghasilkan dua NO₂; model ini bersifat konseptual, bukan data eksperimen.
       </p>
       <div className="module1-simulation-reaction" aria-label={module1Simulation.reaction}>
         {module1Simulation.reaction}
       </div>
 
-      <div className="module1-simulation-particles" aria-live="polite">
-        <article className="module1-particle-group">
-          <h4>N₂O₄ · tidak berwarna</h4>
-          <div
-            className="module1-particle-cloud"
-            data-equilibrium={hasReachedEquilibrium}
-            aria-label={`${n2o4Count} partikel N₂O₄`}
-          >
+      <div className="module1-vessel-wrap">
+        <div className="module1-vessel-heading">
+          <strong>Wadah tertutup</strong>
+          <span>{n2o4Count} N₂O₄ · {no2Count} NO₂</span>
+        </div>
+        <div className="module1-vessel" data-running={isRunning} data-equilibrium={hasReachedEquilibrium}>
+          <div className="module1-particle-cloud" aria-label={`${n2o4Count} partikel N₂O₄ dan ${no2Count} partikel NO₂`}>
             {Array.from({ length: n2o4Count }, (_, index) => (
               <span className="module1-particle module1-particle-reactant" key={`n2o4-${index}`}>
                 N₂O₄
               </span>
             ))}
-          </div>
-          <p>{n2o4Count} molekul</p>
-        </article>
-        <span className="module1-simulation-arrow" aria-hidden="true">⇌</span>
-        <article className="module1-particle-group">
-          <h4>NO₂ · cokelat kekuningan</h4>
-          <div
-            className="module1-particle-cloud"
-            data-equilibrium={hasReachedEquilibrium}
-            aria-label={`${no2Count} partikel NO₂`}
-          >
             {Array.from({ length: no2Count }, (_, index) => (
               <span className="module1-particle module1-particle-product" key={`no2-${index}`}>
                 NO₂
               </span>
             ))}
           </div>
-          <p>{no2Count} molekul</p>
-        </article>
+        </div>
+        <div className="module1-particle-legend" aria-label="Legenda partikel">
+          <span><i className="module1-legend-swatch module1-legend-reactant" /> N₂O₄ · tidak berwarna</span>
+          <span><i className="module1-legend-swatch module1-legend-product" /> NO₂ · cokelat kekuningan</span>
+        </div>
       </div>
 
+      <div className="module1-reaction-event" data-direction={lastDirection}>
+        <span aria-hidden="true">{lastDirection === 'forward' ? '→' : '←'}</span>
+        {lastDirection === 'forward' ? 'Proses maju: 1 N₂O₄ → 2 NO₂' : 'Proses balik: 2 NO₂ → 1 N₂O₄'}
+      </div>
+
+      <section className="module1-rate-panel" aria-label="Perbandingan laju reaksi konseptual">
+        <div className="module1-rate-heading">
+          <h4>Laju reaksi</h4>
+          <span>Perbandingan relatif · ilustrasi konseptual</span>
+        </div>
+        <div className="module1-rate-row">
+          <span>N₂O₄ → 2NO₂</span>
+          <div className="module1-rate-track" role="meter" aria-label="Laju reaksi maju relatif" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(forwardRate)}>
+            <i className="module1-rate-fill module1-rate-forward" style={{ width: `${forwardRate}%` }} />
+          </div>
+          <b>{hasReachedEquilibrium ? 'Sama' : 'Maju'}</b>
+        </div>
+        <div className="module1-rate-row">
+          <span>2NO₂ → N₂O₄</span>
+          <div className="module1-rate-track" role="meter" aria-label="Laju reaksi balik relatif" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(reverseRate)}>
+            <i className="module1-rate-fill module1-rate-reverse" style={{ width: `${reverseRate}%` }} />
+          </div>
+          <b>{hasReachedEquilibrium ? 'Sama' : 'Balik'}</b>
+        </div>
+        <p className="module1-rate-stage">
+          {hasReachedEquilibrium
+            ? 'Saat setimbang, laju maju sama dengan laju balik.'
+            : progress < 0.5
+              ? 'Sebelum setimbang, laju maju lebih besar daripada laju balik.'
+              : 'Mendekati setimbang, laju maju menurun dan laju balik meningkat.'}
+        </p>
+      </section>
+
       <div className="module1-simulation-readout">
-        <span>Waktu: {elapsedSteps} dari {module1Simulation.durationSeconds} langkah</span>
-        <span>
-          Laju reaksi:{' '}
-          {hasReachedEquilibrium ? 'maju = balik' : 'maju dan balik belum sama'}
-        </span>
-        <span>
-          Konsentrasi:{' '}
-          {hasReachedEquilibrium ? 'relatif tetap' : 'masih berubah'}
-        </span>
+        <span>Waktu: {elapsedSeconds} detik</span>
+        <span>Tahap: {hasReachedEquilibrium ? 'setimbang' : progress < 0.5 ? 'belum setimbang' : 'mendekati setimbang'}</span>
+        <span>Konsentrasi: {hasReachedEquilibrium ? 'makroskopis tetap' : 'masih berubah'}</span>
       </div>
 
       <div className="module1-simulation-actions">
         <button
           className="button button-primary"
           type="button"
-          onClick={isRunning ? () => setIsRunning(false) : startSimulation}
+          onClick={() => setIsRunning((running) => !running)}
         >
-          {isRunning
-            ? 'Jeda simulasi'
-            : hasReachedEquilibrium
-              ? 'Ulangi simulasi'
-              : 'Mulai simulasi'}
+          {isRunning ? 'Jeda simulasi' : elapsedSeconds > 0 ? 'Lanjutkan simulasi' : 'Mulai simulasi'}
         </button>
         <button
           className="button module1-reset-simulation"
           type="button"
           onClick={resetSimulation}
-          disabled={elapsedSeconds === 0 && !isRunning}
+          disabled={elapsedSeconds === 0 && !isRunning && n2o4Count === module1Simulation.initialN2O4}
         >
           Atur ulang
         </button>
@@ -140,17 +197,21 @@ function Module1Simulation() {
 
       <p className="module1-simulation-status" role="status" aria-live="polite">
         {hasReachedEquilibrium
-          ? 'Kesetimbangan dinamis tercapai: jumlah partikel tampak tetap, sementara reaksi maju dan balik tetap berlangsung dengan laju sama.'
-          : 'Tekan “Mulai simulasi” untuk mengamati pembentukan NO₂ dan tercapainya kesetimbangan.'}
+          ? <><strong>KESETIMBANGAN DINAMIS TERCAPAI</strong><br />Reaksi maju dan balik tetap berlangsung dengan laju sama. Konsentrasi tetap secara makroskopis, tetapi jumlah molekul individual dapat berubah; jumlah N₂O₄ dan NO₂ tidak harus sama.</>
+          : elapsedSeconds === 0
+            ? 'Tekan “Mulai simulasi” untuk mengamati penguraian N₂O₄, pembentukan NO₂, dan perubahan laju reaksi.'
+            : 'N₂O₄ terurai membentuk NO₂. Seiring bertambahnya NO₂, reaksi balik meningkat dan selisih kedua laju menyempit.'}
       </p>
     </div>
   )
 }
 
-function Module1Page({ isTeacher, onComplete }: Module1PageProps) {
-  const [answers, setAnswers] = useState<Record<string, PracticeAnswer>>({})
-  const [activeQuestionIndex, setActiveQuestionIndex] = useState(0)
-  const activeQuestion = module1Questions[activeQuestionIndex]
+function Module1Page({ uid, isTeacher, onComplete }: Module1PageProps) {
+  const [attempt, setAttempt] = useState(() => makeModule1Attempt(readRandomizedExercise(uid, 'module1')))
+  const answers = attempt.answers as Record<string, PracticeAnswer>
+  const activeQuestionIndex = attempt.activeIndex ?? 0
+  const activeQuestionId = attempt.questionOrder[activeQuestionIndex]
+  const activeQuestion = module1Questions.find((question) => question.id === activeQuestionId)
   const isComplete = activeQuestion === undefined
   const checkedAnswerCount = module1Questions.filter(
     (question) => answers[question.id]?.checked,
@@ -170,6 +231,11 @@ function Module1Page({ isTeacher, onComplete }: Module1PageProps) {
   const answerChecked = currentAnswer?.checked ?? false
 
   useEffect(() => {
+    if (isTeacher) return
+    saveRandomizedExercise(uid, 'module1', attempt)
+  }, [attempt, isTeacher, uid])
+
+  useEffect(() => {
     const sectionId = window.location.hash.slice(1)
     if (module1Navigation.some((section) => section.id === sectionId)) {
       document.getElementById(sectionId)?.scrollIntoView()
@@ -177,26 +243,26 @@ function Module1Page({ isTeacher, onComplete }: Module1PageProps) {
   }, [])
 
   function recordAnswer(questionId: string, answer: string) {
-    setAnswers((current) => ({
+    setAttempt((current) => ({
       ...current,
-      [questionId]: { answer, checked: false },
+      answers: { ...current.answers, [questionId]: { answer, checked: false } },
     }))
   }
 
   function checkAnswer(questionId: string) {
-    setAnswers((current) => {
-      const currentAnswer = current[questionId]
+    setAttempt((current) => {
+      const currentAnswer = current.answers[questionId] as PracticeAnswer | undefined
       if (!currentAnswer) return current
       return {
         ...current,
-        [questionId]: { ...currentAnswer, checked: true },
+        answers: { ...current.answers, [questionId]: { ...currentAnswer, checked: true } },
       }
     })
   }
 
   function resetPractice() {
-    setAnswers({})
-    setActiveQuestionIndex(0)
+    clearRandomizedExercise(uid, 'module1')
+    setAttempt(makeModule1Attempt(null))
   }
 
   return (
@@ -307,7 +373,9 @@ function Module1Page({ isTeacher, onComplete }: Module1PageProps) {
                     <span>{activeQuestion.question}</span>
                   </legend>
                   <div className="module1-options">
-                    {activeQuestion.options.map((option) => (
+                    {(attempt.optionOrders[activeQuestion.id] ?? activeQuestion.options.map((option) => option.id)).map((optionId, position) => {
+                      const option = activeQuestion.options.find((item) => item.id === optionId)!
+                      return (
                       <label className={`module1-option${isTeacher && option.id === activeQuestion.answer ? ' teacher-correct-option' : ''}`} key={option.id}>
                         <input
                           type="radio"
@@ -316,17 +384,18 @@ function Module1Page({ isTeacher, onComplete }: Module1PageProps) {
                           checked={selectedAnswer === option.id}
                           onChange={() => recordAnswer(activeQuestion.id, option.id)}
                         />
-                        <span className="module1-option-id">{option.id}</span>
+                        <span className="module1-option-id">{String.fromCharCode(65 + position)}</span>
                         <span className="module1-option-text">{option.text}</span>
                         {isTeacher && option.id === activeQuestion.answer && <span className="teacher-option-mark">✓ Kunci Jawaban</span>}
                       </label>
-                    ))}
+                      )
+                    })}
                   </div>
 
                   {isTeacher && (
                     <aside className="teacher-answer-key">
                       <b>Kunci Jawaban Guru</b>
-                      <p><strong>{activeQuestion.answer}.</strong> {activeQuestion.options.find((option) => option.id === activeQuestion.answer)?.text}</p>
+                      <p><strong>{String.fromCharCode(65 + (attempt.optionOrders[activeQuestion.id]?.indexOf(activeQuestion.answer) ?? activeQuestion.options.findIndex((option) => option.id === activeQuestion.answer)))}.</strong> {activeQuestion.options.find((option) => option.id === activeQuestion.answer)?.text}</p>
                       <p><strong>Pembahasan:</strong> {activeQuestion.explanation}</p>
                     </aside>
                   )}
@@ -340,12 +409,12 @@ function Module1Page({ isTeacher, onComplete }: Module1PageProps) {
                       <b>{selectedAnswer === activeQuestion.answer ? 'Benar' : 'Belum tepat'}</b>
                       <p>
                         <strong>Jawabanmu:</strong>{' '}
-                        {selectedAnswer}.{' '}
+                        {String.fromCharCode(65 + (attempt.optionOrders[activeQuestion.id]?.indexOf(selectedAnswer) ?? activeQuestion.options.findIndex((option) => option.id === selectedAnswer)))}.{' '}
                         {activeQuestion.options.find((option) => option.id === selectedAnswer)?.text}
                       </p>
                       <p>
                         <strong>Jawaban benar:</strong>{' '}
-                        {activeQuestion.answer}.{' '}
+                        {String.fromCharCode(65 + (attempt.optionOrders[activeQuestion.id]?.indexOf(activeQuestion.answer) ?? activeQuestion.options.findIndex((option) => option.id === activeQuestion.answer)))}.{' '}
                         {activeQuestion.options.find((option) => option.id === activeQuestion.answer)?.text}
                       </p>
                       <p><strong>Pembahasan:</strong> {activeQuestion.explanation}</p>
@@ -382,8 +451,8 @@ function Module1Page({ isTeacher, onComplete }: Module1PageProps) {
                 <button
                   className="button button-primary module1-next-question"
                   type="button"
-                  onClick={() => {
-                    setActiveQuestionIndex((index) => index + 1)
+                    onClick={() => {
+                    setAttempt((current) => ({ ...current, activeIndex: (current.activeIndex ?? 0) + 1 }))
                   }}
                 >
                   {activeQuestionIndex === module1Questions.length - 1

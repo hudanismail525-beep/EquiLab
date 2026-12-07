@@ -34,7 +34,7 @@
 .uh-finish-card { text-align: center; }
 .uh-finish-card.is-locked { border-color: #fecaca; }
 .uh-finish-icon { font-size: 36px; }
-.uh-exam-page { position: relative; max-width: 980px; user-select: none; -webkit-user-select: none; }
+.uh-exam-page { position: relative; display: flex; flex-direction: column; max-width: 980px; user-select: none; -webkit-user-select: none; }
 .uh-exam-page input, .uh-exam-page textarea { user-select: text; -webkit-user-select: text; }
 .uh-exam-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 12px; }
 .uh-exam-header h1 { margin: 4px 0; font-size: clamp(25px, 3.4vw, 34px); letter-spacing: -1px; }

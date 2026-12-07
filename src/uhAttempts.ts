@@ -14,12 +14,16 @@ import type { PaketSoalUH } from './data/bankSoalUH'
 
 export type UHStatus = 'in-progress' | 'submitted' | 'auto-submitted' | 'locked' | 'reset'
 export type AttemptAnswers = Record<string, string | string[]>
+export type UHQuestionId = 'q1' | 'q2' | 'q3' | 'q4' | 'q5' | 'q6'
+export type UHOptionOrders = { q1: number[]; q2: number[]; q4: number[] }
 export type ViolationRecord = { jenis: string; timestamp: string }
 
 export type ActiveUHAttempt = {
   attemptId: string
   isReset?: boolean
   tipeSoal: PaketSoalUH
+  questionOrder?: UHQuestionId[]
+  optionOrders?: UHOptionOrders
   waktuMulai: string
   deadline: number
   jawaban: AttemptAnswers
@@ -32,6 +36,8 @@ export type UHAttemptRecord = {
   uid: string
   email: string
   tipeSoal: PaketSoalUH
+  questionOrder?: UHQuestionId[]
+  optionOrders?: UHOptionOrders
   waktuMulai: string
   waktuSelesai: string
   statusUjian: UHStatus
@@ -184,6 +190,8 @@ export async function syncActiveAttemptToFirestore(
       uid: userId,
       email,
       tipeSoal: attempt.tipeSoal,
+      questionOrder: attempt.questionOrder ?? [],
+      optionOrders: attempt.optionOrders ?? { q1: [], q2: [], q4: [] },
       waktuMulai: attempt.waktuMulai,
       waktuSelesai: '',
       statusUjian: 'in-progress',

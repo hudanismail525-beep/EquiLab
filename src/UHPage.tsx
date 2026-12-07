@@ -10,6 +10,8 @@ import {
   syncActiveAttemptToFirestore,
   syncAttemptToFirestore,
   type ActiveUHAttempt,
+  type UHOptionOrders,
+  type UHQuestionId,
   type UHAttemptRecord,
   type UHStatus,
   type ViolationRecord,
@@ -35,6 +37,58 @@ type UHPageProps = {
 const durationMilliseconds = 60 * 60 * 1000
 const stages = ['Mula-mula', 'Reaksi', 'Setimbang']
 const chartColors = ['#2563eb', '#f97316', '#16a34a', '#9333ea']
+const questionIds: UHQuestionId[] = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6']
+
+function shuffle<T>(values: T[]): T[] {
+  const shuffled = [...values]
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const swapIndex = Math.floor(Math.random() * (index + 1))
+    ;[shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]]
+  }
+  return shuffled
+}
+
+function createRandomizedLayout(packet: PaketSoalUH): Pick<ActiveUHAttempt, 'questionOrder' | 'optionOrders'> {
+  const questions = bankSoalUH[packet]
+  return {
+    questionOrder: shuffle(questionIds),
+    optionOrders: {
+      q1: shuffle(questions.q1.options.map((_, index) => index)),
+      q2: shuffle(questions.q2.options.map((_, index) => index)),
+      q4: shuffle(questions.q4.options.map((_, index) => index)),
+    },
+  }
+}
+
+function hasExpectedIds(value: unknown, expected: string[]): value is string[] {
+  return Array.isArray(value)
+    && value.length === expected.length
+    && new Set(value).size === expected.length
+    && expected.every((id) => value.includes(id))
+}
+
+function hasExpectedIndexes(value: unknown, length: number): value is number[] {
+  return Array.isArray(value)
+    && value.length === length
+    && new Set(value).size === length
+    && value.every((index) => Number.isInteger(index) && index >= 0 && index < length)
+}
+
+function ensureRandomizedLayout(attempt: ActiveUHAttempt): ActiveUHAttempt {
+  const packet = bankSoalUH[attempt.tipeSoal]
+  const savedOptions = attempt.optionOrders as UHOptionOrders | undefined
+  return {
+    ...attempt,
+    questionOrder: hasExpectedIds(attempt.questionOrder, questionIds)
+      ? attempt.questionOrder as UHQuestionId[]
+      : shuffle(questionIds),
+    optionOrders: {
+      q1: hasExpectedIndexes(savedOptions?.q1, packet.q1.options.length) ? savedOptions.q1 : shuffle(packet.q1.options.map((_, index) => index)),
+      q2: hasExpectedIndexes(savedOptions?.q2, packet.q2.options.length) ? savedOptions.q2 : shuffle(packet.q2.options.map((_, index) => index)),
+      q4: hasExpectedIndexes(savedOptions?.q4, packet.q4.options.length) ? savedOptions.q4 : shuffle(packet.q4.options.map((_, index) => index)),
+    },
+  }
+}
 
 function richText(text: string): ReactNode[] {
   const parts: ReactNode[] = []
@@ -181,6 +235,8 @@ function makeRecord(attempt: ActiveUHAttempt, userId: string, email: string, sta
     waktuMulai: attempt.waktuMulai,
     waktuSelesai: new Date().toISOString(),
     statusUjian,
+    questionOrder: attempt.questionOrder,
+    optionOrders: attempt.optionOrders,
     jumlahPelanggaran: attempt.riwayatPelanggaran.length,
     riwayatPelanggaran: attempt.riwayatPelanggaran,
     skorObjektif: getObjectiveScore(attempt),
@@ -222,11 +278,13 @@ function UHPage({ uid, email, isTeacher, accessAllowed, prerequisites }: UHPageP
             return
           }
           if (cancelled) return
-          attemptRef.current = restored.attempt
-          setAttempt(restored.attempt)
+          const restoredAttempt = ensureRandomizedLayout(restored.attempt)
+          attemptRef.current = restoredAttempt
+          setAttempt(restoredAttempt)
           setPhase('exam')
           setClock(Date.now())
-          void syncActiveAttemptToFirestore(uid, email, restored.attempt).then((error) => {
+          saveActiveAttempt(uid, restoredAttempt)
+          void syncActiveAttemptToFirestore(uid, email, restoredAttempt).then((error) => {
             if (error) setSyncMessage(error)
           })
         } catch (error) {
@@ -369,6 +427,7 @@ function UHPage({ uid, email, isTeacher, accessAllowed, prerequisites }: UHPageP
       const freshAttempt: ActiveUHAttempt = {
         attemptId: createAttemptId(),
         tipeSoal,
+        ...createRandomizedLayout(tipeSoal),
         waktuMulai,
         deadline: Date.now() + durationMilliseconds,
         jawaban: {},
@@ -508,6 +567,12 @@ function UHPage({ uid, email, isTeacher, accessAllowed, prerequisites }: UHPageP
   if (!attempt) return <main className="uh-page">{isTeacher && <TeacherPreviewBanner />}<p role="status">Memulihkan sesi ujian…</p></main>
 
   const packet = bankSoalUH[attempt.tipeSoal]
+  const questionOrder = attempt.questionOrder ?? questionIds
+  const optionOrders = attempt.optionOrders ?? {
+    q1: packet.q1.options.map((_, index) => index),
+    q2: packet.q2.options.map((_, index) => index),
+    q4: packet.q4.options.map((_, index) => index),
+  }
   const essayRubrics = uhEssayRubric[attempt.tipeSoal]
   const remaining = Math.max(0, attempt.deadline - clock)
   const isRestoringFullscreen = !fullscreenActive
@@ -558,31 +623,33 @@ function UHPage({ uid, email, isTeacher, accessAllowed, prerequisites }: UHPageP
           <div><h2 id="uh-fullscreen-title">Ujian memerlukan layar penuh</h2><p>Waktu ujian tetap berjalan. Aktifkan kembali layar penuh untuk melanjutkan.</p><button className="uh-primary-button" type="button" onClick={() => void restoreFullscreen()}>Kembali ke layar penuh</button></div>
         </div>
       )}
-      <section className="uh-question-card" aria-labelledby="uh-q1-title">
+      <section className="uh-question-card" style={{ order: questionOrder.indexOf('q1') + 1 }} aria-labelledby="uh-q1-title">
         <div className="uh-question-heading"><span>01</span><div><h2 id="uh-q1-title">Pilihan Ganda</h2><p>{richText(packet.q1.stem)}</p></div></div>
         <div className="uh-options">
-          {packet.q1.options.map((option, index) => (
-            <label className={`uh-option${isTeacher && index === packet.q1.answer ? ' teacher-correct-option' : ''}`} key={option}><input type="radio" name="q1" checked={attempt.jawaban.q1 === String(index)} onChange={() => updateAnswer('q1', String(index))} /><b>{String.fromCharCode(65 + index)}.</b><span>{richText(option)}</span>{isTeacher && index === packet.q1.answer && <span className="teacher-option-mark">✓ Kunci Jawaban</span>}</label>
-          ))}
+          {optionOrders.q1.map((optionId, position) => {
+            const option = packet.q1.options[optionId]
+            return <label className={`uh-option${isTeacher && optionId === packet.q1.answer ? ' teacher-correct-option' : ''}`} key={optionId}><input type="radio" name="q1" checked={attempt.jawaban.q1 === String(optionId)} onChange={() => updateAnswer('q1', String(optionId))} /><b>{String.fromCharCode(65 + position)}.</b><span>{richText(option)}</span>{isTeacher && optionId === packet.q1.answer && <span className="teacher-option-mark">✓ Kunci Jawaban</span>}</label>
+          })}
         </div>
-        {renderTeacherKey(<>{String.fromCharCode(65 + packet.q1.answer)}. {richText(packet.q1.options[packet.q1.answer])}</>, 'Perhatikan fase atau hubungan koefisien pada reaksi; zat murni tidak dimasukkan ke ekspresi kesetimbangan.')}
+        {renderTeacherKey(<>{String.fromCharCode(65 + optionOrders.q1.indexOf(packet.q1.answer))}. {richText(packet.q1.options[packet.q1.answer])}</>, 'Perhatikan fase atau hubungan koefisien pada reaksi; zat murni tidak dimasukkan ke ekspresi kesetimbangan.')}
         {renderTextArea('q1Alasan', `Alasan Jawaban — ${packet.q1.reasonPrompt}`)}
         {renderEssayRubric('q1Alasan')}
       </section>
 
-      <section className="uh-question-card" aria-labelledby="uh-q2-title">
+      <section className="uh-question-card" style={{ order: questionOrder.indexOf('q2') + 1 }} aria-labelledby="uh-q2-title">
         <div className="uh-question-heading"><span>02</span><div><h2 id="uh-q2-title">Pilihan Ganda</h2><p>{richText(packet.q2.stem)}</p></div></div>
         <div className="uh-options">
-          {packet.q2.options.map((option, index) => (
-            <label className={`uh-option${isTeacher && index === packet.q2.answer ? ' teacher-correct-option' : ''}`} key={option}><input type="radio" name="q2" checked={attempt.jawaban.q2 === String(index)} onChange={() => updateAnswer('q2', String(index))} /><b>{String.fromCharCode(65 + index)}.</b><span>{richText(option)}</span>{isTeacher && index === packet.q2.answer && <span className="teacher-option-mark">✓ Kunci Jawaban</span>}</label>
-          ))}
+          {optionOrders.q2.map((optionId, position) => {
+            const option = packet.q2.options[optionId]
+            return <label className={`uh-option${isTeacher && optionId === packet.q2.answer ? ' teacher-correct-option' : ''}`} key={optionId}><input type="radio" name="q2" checked={attempt.jawaban.q2 === String(optionId)} onChange={() => updateAnswer('q2', String(optionId))} /><b>{String.fromCharCode(65 + position)}.</b><span>{richText(option)}</span>{isTeacher && optionId === packet.q2.answer && <span className="teacher-option-mark">✓ Kunci Jawaban</span>}</label>
+          })}
         </div>
-        {renderTeacherKey(<>{String.fromCharCode(65 + packet.q2.answer)}. {richText(packet.q2.options[packet.q2.answer])}</>, 'Sesuaikan persamaan target dengan persamaan yang diketahui; pembalikan reaksi membalik K dan perubahan koefisien mempangkatkan K.')}
+        {renderTeacherKey(<>{String.fromCharCode(65 + optionOrders.q2.indexOf(packet.q2.answer))}. {richText(packet.q2.options[packet.q2.answer])}</>, 'Sesuaikan persamaan target dengan persamaan yang diketahui; pembalikan reaksi membalik K dan perubahan koefisien mempangkatkan K.')}
         {renderTextArea('q2Alasan', `Alasan Jawaban — ${packet.q2.reasonPrompt}`)}
         {renderEssayRubric('q2Alasan')}
       </section>
 
-      <section className="uh-question-card" aria-labelledby="uh-q3-title">
+      <section className="uh-question-card" style={{ order: questionOrder.indexOf('q3') + 1 }} aria-labelledby="uh-q3-title">
         <div className="uh-question-heading"><span>03</span><div><h2 id="uh-q3-title">Benar atau Salah</h2><p>{richText(packet.q3.stem)}</p></div></div>
         <div className="uh-table-scroll"><table className="uh-table uh-truth-table"><thead><tr><th>Pernyataan</th><th>Benar</th><th>Salah</th></tr></thead><tbody>
           {packet.q3.statements.map((statement, index) => (
@@ -592,20 +659,21 @@ function UHPage({ uid, email, isTeacher, accessAllowed, prerequisites }: UHPageP
         {renderTeacherKey(<ul>{packet.q3.answers.map((answer, index) => <li key={index}>{index + 1}. {answer ? 'Benar' : 'Salah'}</li>)}</ul>, 'Pergeseran kesetimbangan mengikuti asas Le Chatelier; nilai K hanya berubah ketika suhu berubah.')}
       </section>
 
-      <section className="uh-question-card" aria-labelledby="uh-q4-title">
+      <section className="uh-question-card" style={{ order: questionOrder.indexOf('q4') + 1 }} aria-labelledby="uh-q4-title">
         <div className="uh-question-heading"><span>04</span><div><h2 id="uh-q4-title">Pilihan Ganda Kompleks</h2><p>{richText(packet.q4.stem)}</p><span className="uh-selection-count">Dipilih: {(Array.isArray(attempt.jawaban.q4) ? attempt.jawaban.q4.length : 0)}/3</span></div></div>
         <div className="uh-options">
-          {packet.q4.options.map((option, index) => {
+          {optionOrders.q4.map((optionId, position) => {
+            const option = packet.q4.options[optionId]
             const selected = Array.isArray(attempt.jawaban.q4) ? attempt.jawaban.q4 : []
-            const isChecked = selected.includes(String(index))
-            const isCorrect = packet.q4.answers.includes(index)
-            return <label className={`uh-option${isTeacher && isCorrect ? ' teacher-correct-option' : ''}`} key={option}><input type="checkbox" checked={isChecked} disabled={!isChecked && selected.length >= 3} onChange={() => updateAnswer('q4', isChecked ? selected.filter((item) => item !== String(index)) : [...selected, String(index)])} /><b>{String.fromCharCode(65 + index)}.</b><span>{richText(option)}</span>{isTeacher && isCorrect && <span className="teacher-option-mark">✓ Kunci Jawaban</span>}</label>
+            const isChecked = selected.includes(String(optionId))
+            const isCorrect = packet.q4.answers.includes(optionId)
+            return <label className={`uh-option${isTeacher && isCorrect ? ' teacher-correct-option' : ''}`} key={optionId}><input type="checkbox" checked={isChecked} disabled={!isChecked && selected.length >= 3} onChange={() => updateAnswer('q4', isChecked ? selected.filter((item) => item !== String(optionId)) : [...selected, String(optionId)])} /><b>{String.fromCharCode(65 + position)}.</b><span>{richText(option)}</span>{isTeacher && isCorrect && <span className="teacher-option-mark">✓ Kunci Jawaban</span>}</label>
           })}
         </div>
-        {renderTeacherKey(<p>{packet.q4.answers.map((answer) => `${String.fromCharCode(65 + answer)}. ${packet.q4.options[answer]}`).join(' · ')}</p>, 'Pilih pernyataan yang sesuai dengan perubahan konsentrasi, tekanan, suhu, atau pengaruh katalis pada kesetimbangan.')}
+        {renderTeacherKey(<p>{packet.q4.answers.map((answer) => `${String.fromCharCode(65 + optionOrders.q4.indexOf(answer))}. ${packet.q4.options[answer]}`).join(' · ')}</p>, 'Pilih pernyataan yang sesuai dengan perubahan konsentrasi, tekanan, suhu, atau pengaruh katalis pada kesetimbangan.')}
       </section>
 
-      <section className="uh-question-card" aria-labelledby="uh-q5-title">
+      <section className="uh-question-card" style={{ order: questionOrder.indexOf('q5') + 1 }} aria-labelledby="uh-q5-title">
         <div className="uh-question-heading"><span>05</span><div><h2 id="uh-q5-title">Analisis Tabel dan Grafik</h2><p>{richText(packet.q5.stem)}</p><p className="uh-reaction">{richText(packet.q5.reaction)}</p></div></div>
         <div className="uh-table-scroll"><table className="uh-table"><thead><tr><th>Waktu (menit)</th>{packet.q5.time.map((time) => <th key={time}>{time}</th>)}</tr></thead><tbody>
           {packet.q5.species.map((species) => <tr key={species.formula}><th>{richText(species.formula)}</th>{species.values.map((value, index) => <td key={`${species.formula}-${index}`}>{value.toFixed(2).replace('.', ',')}</td>)}</tr>)}
@@ -617,7 +685,7 @@ function UHPage({ uid, email, isTeacher, accessAllowed, prerequisites }: UHPageP
         })}</div>
       </section>
 
-      <section className="uh-question-card" aria-labelledby="uh-q6-title">
+      <section className="uh-question-card" style={{ order: questionOrder.indexOf('q6') + 1 }} aria-labelledby="uh-q6-title">
         <div className="uh-question-heading"><span>06</span><div><h2 id="uh-q6-title">Perhitungan MRS, Kc, Kp, dan Pergeseran</h2><p>{richText(packet.q6.stem)}</p><p className="uh-reaction">{richText(packet.q6.reaction)}</p></div></div>
         <h3 className="uh-subquestion-title">a. Tabel MRS (mol)</h3>
         <div className="uh-table-scroll"><table className="uh-table uh-mrs-table"><thead><tr><th>Zat</th>{stages.map((stage) => <th key={stage}>{stage}</th>)}</tr></thead><tbody>
@@ -635,7 +703,7 @@ function UHPage({ uid, email, isTeacher, accessAllowed, prerequisites }: UHPageP
         {renderEssayRubric('q6d')}
       </section>
 
-      <footer className="uh-submit-bar">
+      <footer className="uh-submit-bar" style={{ order: questionIds.length + 1 }}>
         <span>{isTeacher ? 'Pratinjau guru — jawaban tidak tersimpan.' : 'Jawaban tersimpan otomatis di perangkat ini.'}</span>
         <button className="uh-primary-button" type="button" onClick={submitExam}>Kumpulkan Ujian</button>
       </footer>
