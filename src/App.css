@@ -164,8 +164,9 @@
 .page-heading h1 { margin: 11px 0 7px; color: var(--ink); font-size: clamp(28px, 4vw, 36px); letter-spacing: -1.2px; }
 .page-heading h1 span { color: var(--violet); }
 .page-heading > p { max-width: 650px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.65; }
-.pretest-page { width: min(100% - 64px, 860px); margin: 0 auto; padding: 18px 0 30px; }
-.pretest-question { min-width: 0; margin: 0; padding: 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--paper); }
+.pretest-page { position: relative; isolation: isolate; width: min(100% - 64px, 860px); margin: 0 auto; padding: 18px 0 30px; }
+.pretest-page::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; transform: translateX(-50%); pointer-events: none; background-color: #fbf9f2; background-image: radial-gradient(ellipse at 7% 8%, #e9e1f080, transparent 25%), radial-gradient(ellipse at 94% 57%, #f1e7c780, transparent 28%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 150' fill='none'%3E%3Cg stroke='%231c304b' stroke-opacity='.34' stroke-width='1.5'%3E%3Cpath d='M28 75 65 52 103 75 144 51M65 52v45M103 75l-1 42M103 75l35 25'/%3E%3C/g%3E%3Cg fill='%23b28a38' fill-opacity='.6'%3E%3Ccircle cx='28' cy='75' r='5'/%3E%3Ccircle cx='103' cy='75' r='5'/%3E%3Ccircle cx='138' cy='100' r='4'/%3E%3C/g%3E%3Cg fill='%23978caf' fill-opacity='.56'%3E%3Ccircle cx='65' cy='52' r='4'/%3E%3Ccircle cx='144' cy='51' r='5'/%3E%3Ccircle cx='64' cy='97' r='4'/%3E%3Ccircle cx='102' cy='117' r='4'/%3E%3C/g%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 190' fill='none'%3E%3Cg stroke='%231c304b' stroke-opacity='.3' stroke-width='1.5'%3E%3Cpath d='M32 50 70 72 108 50 146 73 185 50M70 72v45l38 22 38-22V73M108 50v89M146 73l38 23'/%3E%3C/g%3E%3Cg fill='%23b28a38' fill-opacity='.56'%3E%3Ccircle cx='32' cy='50' r='5'/%3E%3Ccircle cx='108' cy='50' r='4'/%3E%3Ccircle cx='185' cy='50' r='5'/%3E%3Ccircle cx='108' cy='139' r='5'/%3E%3C/g%3E%3Cg fill='%23978caf' fill-opacity='.52'%3E%3Ccircle cx='70' cy='72' r='5'/%3E%3Ccircle cx='146' cy='73' r='4'/%3E%3Ccircle cx='70' cy='117' r='4'/%3E%3Ccircle cx='146' cy='117' r='5'/%3E%3Ccircle cx='184' cy='96' r='4'/%3E%3C/g%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: auto, auto, 180px 150px, 220px 190px; background-position: center, center, left 1.5% top 12%, right 1.5% bottom 10%; }
+.pretest-question { min-width: 0; margin: 0; padding: 20px; border: 1px solid var(--border); border-radius: 14px; background: var(--paper); box-shadow: 0 8px 24px #17243b0d, 0 2px 6px #17243b08; }
 .pretest-question legend { max-width: 100%; padding: 0; color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.55; }
 .question-progress { display: block; margin-bottom: 8px; color: #5b3aa5; font-size: 11px; font-weight: 750; letter-spacing: .5px; }
 .answer-options { display: grid; gap: 10px; margin-top: 16px; }
@@ -200,7 +201,7 @@
 .pretest-result-summary span { color: #334155; font-size: 13px; }
 .reset-pretest { flex: 0 0 auto; }
 .pretest-review { display: grid; gap: 14px; }
-.pretest-review-question { min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--paper); }
+.pretest-review-question { min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--paper); box-shadow: 0 8px 24px #17243b0d, 0 2px 6px #17243b08; }
 .pretest-review-heading { display: flex; align-items: center; gap: 10px; }
 .pretest-status { margin-left: auto; font-size: 12px; font-weight: 750; }
 .pretest-status-correct { color: #166534; }
@@ -656,6 +657,7 @@
 @media (max-width: 600px) {
   .app-shell { width: min(100% - 32px, 500px); }
   .pretest-page { width: min(100% - 32px, 500px); padding-top: 14px; }
+  .pretest-page::before { background-size: auto, auto, 124px 104px, 150px 130px; background-position: center, center, left -28px top 9%, right -32px bottom 7%; }
   .module1-page { padding: 14px 0 24px; }
   .module2-page { padding: 14px 0 24px; }
   .topbar { min-height: 66px; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; padding: 10px 0 0; }
