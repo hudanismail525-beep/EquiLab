@@ -158,6 +158,8 @@
 .learning-card-link { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; color: var(--violet); font-size: 11px; font-weight: 700; }
 .learning-card-link span { font-size: 16px; }
 .section-menu-page, .roadmap-page { width: min(100% - 64px, 960px); height: calc(100vh - 78px); height: calc(100dvh - 78px); display: flex; flex-direction: column; margin: 0 auto; padding: 24px 0 28px; }
+.roadmap-page { position: relative; isolation: isolate; }
+.roadmap-page::before { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; transform: translateX(-50%); pointer-events: none; background-color: #fbf9f2; background-image: radial-gradient(ellipse at 7% 8%, #e9e1f080, transparent 25%), radial-gradient(ellipse at 94% 57%, #f1e7c780, transparent 28%), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 150' fill='none'%3E%3Cg stroke='%231c304b' stroke-opacity='.34' stroke-width='1.5'%3E%3Cpath d='M28 75 65 52 103 75 144 51M65 52v45M103 75l-1 42M103 75l35 25'/%3E%3C/g%3E%3Cg fill='%23b28a38' fill-opacity='.6'%3E%3Ccircle cx='28' cy='75' r='5'/%3E%3Ccircle cx='103' cy='75' r='5'/%3E%3Ccircle cx='138' cy='100' r='4'/%3E%3C/g%3E%3Cg fill='%23978caf' fill-opacity='.56'%3E%3Ccircle cx='65' cy='52' r='4'/%3E%3Ccircle cx='144' cy='51' r='5'/%3E%3Ccircle cx='64' cy='97' r='4'/%3E%3Ccircle cx='102' cy='117' r='4'/%3E%3C/g%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 220 190' fill='none'%3E%3Cg stroke='%231c304b' stroke-opacity='.3' stroke-width='1.5'%3E%3Cpath d='M32 50 70 72 108 50 146 73 185 50M70 72v45l38 22 38-22V73M108 50v89M146 73l38 23'/%3E%3C/g%3E%3Cg fill='%23b28a38' fill-opacity='.56'%3E%3Ccircle cx='32' cy='50' r='5'/%3E%3Ccircle cx='108' cy='50' r='4'/%3E%3Ccircle cx='185' cy='50' r='5'/%3E%3Ccircle cx='108' cy='139' r='5'/%3E%3C/g%3E%3Cg fill='%23978caf' fill-opacity='.52'%3E%3Ccircle cx='70' cy='72' r='5'/%3E%3Ccircle cx='146' cy='73' r='4'/%3E%3Ccircle cx='70' cy='117' r='4'/%3E%3Ccircle cx='146' cy='117' r='5'/%3E%3Ccircle cx='184' cy='96' r='4'/%3E%3C/g%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: auto, auto, 180px 150px, 220px 190px; background-position: center, center, left 1.5% top 32%, right 1.5% bottom 14%; }
 .page-heading { margin-bottom: 20px; }
 .back-link { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 19px; color: #5b3aa5; font-size: 12px; font-weight: 700; text-decoration: none; }
 .back-link:hover { color: var(--violet); }
@@ -622,6 +624,7 @@
 .roadmap-heading h2 { font-size: 25px; }
 .roadmap-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
 .roadmap-card { min-height: 156px; padding: 17px; border: 1px solid var(--border); border-radius: 12px; background: #f8fafc; }
+.roadmap-page .roadmap-card { box-shadow: 0 8px 24px #17243b0d, 0 2px 6px #17243b08; }
 .roadmap-card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .roadmap-number { color: #94a3b8; font-family: var(--mono); font-size: 14px; font-weight: 750; }
 .unavailable { color: #64748b; background: #e9eef5; white-space: nowrap; }
@@ -658,6 +661,7 @@
   .app-shell { width: min(100% - 32px, 500px); }
   .pretest-page { width: min(100% - 32px, 500px); padding-top: 14px; }
   .pretest-page::before { background-size: auto, auto, 124px 104px, 150px 130px; background-position: center, center, left -28px top 9%, right -32px bottom 7%; }
+  .roadmap-page::before { background-size: auto, auto, 124px 104px, 150px 130px; background-position: center, center, left -28px top 20%, right -32px bottom 8%; }
   .module1-page { padding: 14px 0 24px; }
   .module2-page { padding: 14px 0 24px; }
   .topbar { min-height: 66px; flex-wrap: wrap; justify-content: space-between; gap: 0 14px; padding: 10px 0 0; }
